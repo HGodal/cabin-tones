@@ -9,7 +9,9 @@ All sounds are generated live with the Web Audio API, so there are no audio file
 - **Sound:** each pack in `sounds.js` turns speed and acceleration into synthesizer settings.
 
 ## Sound packs
-Starship, Jet turbine, Retro 8-bit, V8 muscle, Steam train, and "Your own loop" (any audio file you pick).
+Starship, Jet turbine, Retro 8-bit, Steam train, V8 muscle, Radial prop plane, Analog synth, Organ and rotary speaker, Wind rush, and "Your own loop" (any audio file you pick).
+
+The engine packs in `analog.js` fire individual cylinder pulses (with small random variations) into exhaust resonances, and the analog packs add tape wobble, saturation and a small room reverb for a more organic sound.
 
 ## Try it
 Open `index.html` in any browser and choose **Test (parked)**. Hold the accelerate button to hear a pack rev up.

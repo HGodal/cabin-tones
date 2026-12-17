@@ -61,6 +61,7 @@
     const file = e.target.files[0];
     if (!file) return;
     ensureAudio();
+    await window.CabinTonesInit(ctx);
     try {
       window.CabinTonesCustomBuffer = await ctx.decodeAudioData(await file.arrayBuffer());
       if (state.running) startEngine();
@@ -88,6 +89,7 @@
 
   async function start() {
     ensureAudio();
+    await window.CabinTonesInit(ctx);
     startEngine();
     state.running = true;
     $('startBtn').textContent = 'Stop'; $('startBtn').classList.add('on');

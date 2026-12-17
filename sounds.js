@@ -136,42 +136,7 @@
     }
   });
 
-  // 4. V8 muscle: firing pulses through a virtual 5-speed gearbox.
-  packs.push({
-    id: 'v8', name: 'V8 muscle', desc: 'Burbling eight with gear shifts',
-    create(ctx, out) {
-      const bus = gain(ctx, 0.25); bus.connect(out);
-      const shaper = ctx.createWaveShaper();
-      const curve = new Float32Array(1024);
-      for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 3); }
-      shaper.curve = curve;
-      const lp = filter(ctx, 'lowpass', 400, 2);
-      const fire = osc(ctx, 'sawtooth', 40); const fireG = gain(ctx, 0.5);
-      const half = osc(ctx, 'square', 20); const halfG = gain(ctx, 0.25); // uneven firing "burble"
-      fire.connect(fireG); half.connect(halfG);
-      fireG.connect(shaper); halfG.connect(shaper);
-      chain(shaper, lp, bus);
-      const n = noise(ctx); const nF = filter(ctx, 'bandpass', 150, 1); const nG = gain(ctx, 0.1); chain(n, nF, nG, bus);
-      const gears = [0, 25, 50, 80, 115, 160]; // km/h at each upshift
-      return {
-        update(s) {
-          let g = 0; while (g < gears.length - 2 && s.speed > gears[g + 1]) g++;
-          const span = gears[g + 1] - gears[g];
-          const frac = clamp((s.speed - gears[g]) / span, 0, 1.3);
-          const rpm = s.speed < 2 ? 800 + s.load * 2500 : 1500 + frac * 4000 + s.load * 400;
-          const fireHz = rpm / 60 * 4; // a V8 fires 4 times per revolution
-          set(fire.frequency, fireHz, s.now, 0.04);
-          set(half.frequency, fireHz / 2, s.now, 0.04);
-          set(lp.frequency, 250 + rpm * 0.15 + s.load * 1500, s.now);
-          set(bus.gain, 0.18 + s.load * 0.14 + rpm / 60000, s.now);
-          set(nF.frequency, fireHz, s.now);
-        },
-        stop() { stopAll([fire, half, n, bus]); }
-      };
-    }
-  });
-
-  // 5. Steam train: chuffs timed to wheel turns, plus a whistle when you floor it.
+  // 4. Steam train: chuffs timed to wheel turns, plus a whistle when you floor it.
   packs.push({
     id: 'steam', name: 'Steam train', desc: 'Chuffs and a whistle',
     create(ctx, out) {
@@ -211,7 +176,7 @@
     }
   });
 
-  // 6. Your own loop: any audio file, sped up and louder with speed.
+  // 5. Your own loop: any audio file, sped up and louder with speed.
   packs.push({
     id: 'custom', name: 'Your own loop', desc: 'Pick any audio file',
     create(ctx, out) {
@@ -231,4 +196,5 @@
   });
 
   window.CabinTonesPacks = packs;
+  window.CabinTonesLib = { clamp, noiseBuffer, noise, osc, gain, filter, set, chain, stopAll, scheduler };
 })();

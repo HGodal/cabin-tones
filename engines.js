@@ -167,6 +167,56 @@
     };
   }
 
+  // ---------- lift-off pops and bangs ----------
+
+  // Pre-renders a handful of different bangs: a sharp crack, a burst of hot
+  // noise and a low "thump" that drops in pitch, roughened by saturation.
+  function renderBangs(ctx, o, seed) {
+    const sr = ctx.sampleRate, r = mulberry32(seed), out = [];
+    for (let v = 0; v < 8; v++) {
+      const len = Math.round(sr * 0.25), b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0);
+      const nDec = (o.crack || 0.012) * (0.6 + r() * 0.9), tDec = (o.thumpDec || 0.05) * (0.7 + r() * 0.6);
+      const f0 = (o.thump || 110) * (0.8 + r() * 0.4);
+      let ph = 0, lp = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        lp += (o.bright || 0.6) * ((r() * 2 - 1) - lp);
+        const crack = (i < sr * 0.0007 ? 1 : 0) + lp * 1.6 * Math.exp(-t / nDec);
+        ph += 2 * Math.PI * f0 * (0.45 + 0.55 * Math.exp(-t / 0.02)) / sr;
+        const thump = Math.sin(ph) * Math.exp(-t / tDec) * (o.thumpAmt || 0.8);
+        d[i] = Math.tanh((crack + thump) * 2.2);
+      }
+      out.push(b);
+    }
+    return out;
+  }
+
+  function popper(ctx, dest, o) {
+    const key = '__ctBangs' + o.seed;
+    const bangs = ctx[key] || (ctx[key] = renderBangs(ctx, o, o.seed));
+    const bus = node(ctx, 'gain', { gain: o.level }); bus.connect(dest);
+    const tone = node(ctx, 'peaking', { frequency: o.body || 400, Q: 1, gain: 5 }); tone.connect(bus);
+    return {
+      // amt ~0.5..1.4: longer, harder pulls give more and louder bangs.
+      fire(t, amt) {
+        const n = Math.round(o.count[0] + (o.count[1] - o.count[0]) * clamp(amt - 0.4, 0, 1) + Math.random() * 2);
+        let when = t;
+        for (let i = 0; i < n; i++) {
+          const src = ctx.createBufferSource(); src.buffer = bangs[Math.floor(Math.random() * bangs.length)];
+          src.playbackRate.value = 0.85 + Math.random() * 0.35;
+          const late = i / Math.max(1, n - 1);
+          const loud = amt * (Math.random() < 0.25 ? 1.3 : 0.55 + Math.random() * 0.45) * (1 - late * 0.55);
+          const g = node(ctx, 'gain', { gain: loud });
+          src.connect(g); g.connect(tone); src.start(when);
+          src.onended = () => g.disconnect();
+          // irregular rhythm: quick "brap-brap" clusters with gaps between
+          when += Math.random() < 0.35 ? 0.025 + Math.random() * 0.03 : o.gap[0] + Math.random() * (o.gap[1] - o.gap[0]);
+        }
+      },
+      stop() { try { bus.disconnect(); } catch (e) {} }
+    };
+  }
+
   // ---------- the generic engine ----------
 
   function buildEngine(ctx, out, spec) {
@@ -195,6 +245,8 @@
     env.gain.setTargetAtTime(1, when, 0.3); // gentle start, like turning the key
 
     const extras = spec.extras ? spec.extras(ctx, bus) : null;
+    const pops = spec.pops ? popper(ctx, out, spec.pops) : null;
+    let pullStart = null, prevLoad = 0;
     const st = { rpm: spec.idle, gear: 0, lastShift: -9, cutUntil: 0, blipUntil: 0, lastNow: null, wander: 0, wTarget: 0, thr: 0 };
     const wheelRpm = (speed, g) => speed / spec.gears[g] * 1000;
 
@@ -252,13 +304,26 @@
         set(drive.gain, spec.drive * (0.7 + 0.8 * th), now);
         set(env.gain, (0.55 + 0.45 * rn) * (0.75 + 0.25 * th) * (cutting ? 0.7 : 1), now, 0.04);
 
-        if (extras) extras.update(s, { rpm, rn, th, gear: g, shifted, cutting, overrun, now, dt });
+        // Lift-off: after a pull, letting go of the throttle sets off a string of
+        // exhaust pops and bangs (and the blow-off valve on turbo packs).
+        let lifted = 0;
+        if (s.load > 0.5) { if (pullStart == null) pullStart = now; }
+        else if (s.load < 0.2 && prevLoad >= 0.2 && pullStart != null) {
+          const pull = now - pullStart;
+          if (pull > 0.25) lifted = clamp(0.45 + pull / 3 + rn * 0.5, 0.5, 1.4);
+          pullStart = null;
+        }
+        if (s.load < 0.2 && s.load >= 0) { if (prevLoad < 0.2) pullStart = null; }
+        prevLoad = s.load;
+        if (lifted && pops) pops.fire(now + 0.04, lifted);
+        if (extras) extras.update(s, { rpm, rn, th, gear: g, shifted, cutting, overrun, now, dt, lifted });
         this.gear = g + 1;
         return { gear: g + 1, rpm: Math.round(rpm) };
       },
       gear: 1,
       stop() {
         stopAll([...Object.values(srcs), bus]);
+        if (pops) pops.stop();
         if (extras) extras.stop();
       }
     };
@@ -287,6 +352,7 @@
       offLevel: 1.25, level: 0.75, drive: 1.6, hp: 35,
       toneBase: 500, toneRpm: 0.7, toneLoad: 1800,
       formants: [[130, 1.1, 5], [620, 1.8, 3], [2400, 2, -4]],
+      pops: { seed: 3, level: 0.5, count: [2, 5], gap: [0.12, 0.3], thump: 70, thumpDec: 0.07, crack: 0.015, bright: 0.4, body: 250 },
       extras: (ctx, bus) => farmKit(ctx, bus, 1)
     }
   });
@@ -314,9 +380,10 @@
       offLevel: 1.15, crackleLevel: 0.75, level: 0.75, drive: 1.7, hp: 30,
       toneBase: 450, toneRpm: 0.6, toneLoad: 1600,
       formants: [[110, 1, 5], [480, 1.6, 3], [2600, 2, -4]],
+      pops: { seed: 4, level: 0.9, count: [5, 12], gap: [0.07, 0.22], thump: 75, thumpDec: 0.08, crack: 0.02, bright: 0.45, body: 300 },
       extras: (ctx, bus) => combine(
         farmKit(ctx, bus, 0.7),
-        turboKit(ctx, bus, { onset: 1000, span: 900, lagUp: 1.1, lagDown: 0.9, f0: 2400, f1: 7200, whistle: 0.035, hiss: 0.07, bov: true, bovFreq: 1700, bovLevel: 0.4 })
+        turboKit(ctx, bus, { onset: 1000, span: 900, lagUp: 1.1, lagDown: 0.9, f0: 2400, f1: 7200, whistle: 0.035, hiss: 0.07, bov: true, bovFreq: 1700, bovLevel: 0.65 })
       )
     }
   });
@@ -344,6 +411,7 @@
       offLevel: 0.95, crackleLevel: 0.55, level: 0.6, drive: 1.4, hp: 140,
       toneBase: 2500, toneRpm: 0.55, toneLoad: 4500,
       formants: [[1300, 1.2, 3], [3400, 1.6, 3], [7000, 1, -3]],
+      pops: { seed: 5, level: 0.6, count: [8, 18], gap: [0.03, 0.1], thump: 160, thumpDec: 0.025, crack: 0.008, bright: 0.8, body: 900 },
       extras(ctx, bus) {
         const whine = sine(ctx, 1000); const wG = node(ctx, 'gain', { gain: 0 }); whine.connect(wG); wG.connect(bus);
         const air = noiseSrc(ctx, 2, 9); const aF = node(ctx, 'bandpass', { frequency: 700, Q: 0.6 }); const aG = node(ctx, 'gain', { gain: 0 });
@@ -381,7 +449,8 @@
       offLevel: 1.2, crackleLevel: 0.45, level: 0.8, drive: 1.8, hp: 60,
       toneBase: 900, toneRpm: 0.6, toneLoad: 3500,
       formants: [[340, 1.3, 4], [1700, 2, 3], [4200, 1.2, -2]],
-      extras: (ctx, bus) => turboKit(ctx, bus, { onset: 2300, span: 2800, lagUp: 0.7, lagDown: 0.18, f0: 1800, f1: 8000, whistle: 0.022, hiss: 0.05, bov: true })
+      pops: { seed: 6, level: 0.85, count: [6, 14], gap: [0.05, 0.17], thump: 110, thumpDec: 0.05, crack: 0.014, bright: 0.65, body: 500 },
+      extras: (ctx, bus) => turboKit(ctx, bus, { onset: 1800, span: 2600, lagUp: 0.6, lagDown: 0.18, f0: 1800, f1: 8000, whistle: 0.025, hiss: 0.05, bov: true, bovLevel: 0.55 })
     }
   });
 
@@ -406,6 +475,7 @@
       offLevel: 1.3, level: 0.95, drive: 1.5, hp: 50,
       toneBase: 600, toneRpm: 0.9, toneLoad: 1200,
       formants: [[260, 2, 4], [1100, 3.5, 6], [3000, 1, -6]],
+      pops: { seed: 7, level: 0.9, count: [1, 3], gap: [0.25, 0.6], thump: 90, thumpDec: 0.09, crack: 0.025, bright: 0.5, body: 350 },
       extras: vintageKit
     }
   });
@@ -463,7 +533,8 @@
         // Boost needs exhaust flow: revs and throttle, with lag.
         const target = clamp((e.rpm - o.onset) / o.span, 0, 1) * e.th;
         boost += (target - boost) * (1 - Math.exp(-e.dt / (target > boost ? o.lagUp : o.lagDown)));
-        if (o.bov && lastTh > 0.5 && e.th < 0.25 && boost > 0.3 && e.now - lastBov > 0.6) { blowOff(e.now + 0.01, boost); lastBov = e.now; boost *= 0.3; }
+        const bovNow = e.lifted || (e.cutting && e.shifted > 0 && boost > 0.35); // on lift, and on boosted upshifts
+        if (o.bov && bovNow && e.now - lastBov > 0.4) { blowOff(e.now + 0.01, Math.max(boost, e.lifted ? 0.75 : 0.4)); lastBov = e.now; boost *= 0.3; }
         lastTh = e.th;
         const wf = o.f0 + boost * (o.f1 - o.f0) + e.rpm * 0.15;
         set(w1.frequency, wf, e.now, 0.08); set(w2.frequency, wf * 1.5, e.now, 0.08);

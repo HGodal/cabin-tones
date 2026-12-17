@@ -135,6 +135,8 @@ svg { display: block; }
   transition: background-color 180ms var(--ease);
 }
 .pack + .pack, .pack + .custom-row { margin-top: 2px; }
+.pack-group { margin: 14px 14px 6px; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.pack-group:first-child { margin-top: 4px; }
 .pack:hover { background: var(--raised-2); }
 .pack:active { background: var(--hairline); }
 .pack .glyph {

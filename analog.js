@@ -292,6 +292,7 @@
           set(eng.intakeFilter.frequency, 500 + rpm * 0.25, s.now);
           set(bus.gain, 0.8 + g.load * 0.1, s.now, 0.1);
           road.update(s);
+          return { gear: g.gear, rpm };                       // shown on the speedometer
         },
         stop() { eng.stop(); stopAll([road.src, ...room._parts, bus]); }
       };

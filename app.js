@@ -126,6 +126,13 @@
     clown: '<circle cx="12" cy="12" r="3.2"/><path d="M4 12a8 8 0 0 1 16 0"/><circle cx="12" cy="4" r="1.2"/><path d="M6.5 18.5c3.5 2.5 7.5 2.5 11 0"/>',
     duck: '<path d="M8 11.5a3.5 3.5 0 1 1 6.6 1.6c2.6-.4 4.9-1.5 6-3.1.6 5.4-2.8 9.5-8.6 9.5-4.4 0-7.5-2.4-7.5-5.2 0-1.4 1.3-2.4 3.5-2.8z"/><path d="M8 10.2 5 10.8l2.8 1.1"/><circle cx="10.6" cy="10.4" r=".4"/>',
     bassdrop: '<rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="4.2"/><circle cx="12" cy="14.5" r="1.4"/><circle cx="12" cy="6.5" r="1.4"/>',
+    rotary: '<path d="M12 3.5c4.2 2.4 7.4 7.9 7.4 12.7-4.2 2.4-10.6 2.4-14.8 0 0-4.8 3.2-10.3 7.4-12.7z"/><circle cx="12" cy="12.5" r="2.4"/>',
+    boxer: '<path d="M2.5 9.5h4v5h-4zM17.5 9.5h4v5h-4zM6.5 12h11"/><rect x="9" y="8.5" width="6" height="7" rx="1"/>',
+    superbike: '<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9.5 10h5l4 6.5M9.5 10l3.5 6.5h-4M14 7.5h3l1.5 2.5"/>',
+    rally: '<path d="M3 15.5l2-5h10l4 3h2v3.5H3z"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/><path d="M7 10.5l1.5-3h5l2.5 3M2 20.5h3M9.5 20.5h2M15 21h4"/>',
+    monster: '<path d="M4 12.5l2-4h9l3 4h2v3H4z"/><circle cx="7" cy="18" r="3.3"/><circle cx="17" cy="18" r="3.3"/><path d="M10 8.5V6h3v2.5"/>',
+    lightcycle: '<path d="M3 17.5h18M5 17.5c0-3 2-5.5 5-6.5l5-1.5 4 2.5v5.5"/><circle cx="6" cy="17.5" r="2.5"/><circle cx="18" cy="17.5" r="2.5"/><path d="M2 21h6M13 21h9"/>',
+    fighter: '<path d="M12 2.5l1.7 6 7.8 5.2v1.8l-7.8-2-.4 5 2.7 2v1.5L12 20.8 8 22v-1.5l2.7-2-.4-5-7.8 2v-1.8l7.8-5.2z"/><path d="M10.5 22.5l1.5 1 1.5-1"/>',
     _default: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11"/>',
   };
   const CHECK = '<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7"/></svg>';

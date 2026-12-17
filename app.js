@@ -14,7 +14,7 @@
     gpsFix: false,
   };
 
-  let ctx = null, master = null, engine = null, watchId = null, wakeLock = null, lastFrame = 0;
+  let ctx = null, master = null, analyser = null, engine = null, watchId = null, wakeLock = null, lastFrame = 0;
   let lastPos = null;
 
   // ---------- speedometer ----------
@@ -96,6 +96,7 @@
       $('gearPill').setAttribute('x', 200 - w / 2);
       $('gearPill').setAttribute('width', w);
       if (shownGear) {
+        window.dispatchEvent(new CustomEvent('cabintones:gear', { detail: { gear: g, from: shownGear } }));
         box.classList.add('shift');
         clearTimeout(shiftTimer);
         shiftTimer = setTimeout(() => box.classList.remove('shift'), 60);
@@ -271,6 +272,11 @@
       master = ctx.createGain();
       master.gain.value = +vol.value;
       master.connect(comp); comp.connect(ctx.destination);
+      // A side tap on the final mix, so Party mode can dance to the sound.
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.55;
+      comp.connect(analyser);
     }
     if (ctx.state === 'suspended') ctx.resume();
   }
@@ -387,5 +393,5 @@
   updateStatus();
 
   // Expose for automated tests.
-  window.CabinTones = { state, start, stop, selectPack };
+  window.CabinTones = { state, start, stop, selectPack, get analyser() { return analyser; } };
 })();

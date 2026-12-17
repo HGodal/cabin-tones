@@ -1,0 +1,99 @@
+/* ---------- Party mode ----------
+   Everything here is scoped to html.party, which party.js toggles.
+   Canvases and overlays are created by party.js; only transforms and opacity
+   animate per frame so the car's browser stays smooth. */
+
+.top { gap: 14px; }
+.party-btn {
+  margin-left: auto; height: 52px; padding: 0 20px 0 16px; display: inline-flex; align-items: center; gap: 10px;
+  border: 0; border-radius: 999px; background: var(--raised); color: var(--ink-2);
+  font-size: 1.05rem; font-weight: 600; cursor: pointer;
+  transition: background-color 180ms var(--ease), color 180ms var(--ease);
+}
+.party-btn:hover { background: var(--raised-2); color: var(--ink); }
+.party-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.party-back, .party-front, .party-layer { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.party-back { z-index: 0; }
+.party-front { z-index: 50; }
+.party-layer { z-index: 60; overflow: hidden; }
+html:not(.party) .party-back, html:not(.party) .party-front, html:not(.party) .party-layer { display: none; }
+
+.party body { background: #05030a; }
+/* Lift the page above the background canvas and let it show through the panels. */
+.party .top, .party .drive, .party .library, .party .dock { position: relative; z-index: 1; }
+.party .library { background: rgba(14, 10, 26, 0.62); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08), 0 0 40px rgba(122, 92, 255, 0.35); }
+.party .library h2 { color: #fff; }
+.party .fine { border-top-color: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.55); }
+.party .status, .party .segmented, .party .volume, .party .toggle, .party .icon-btn { background: rgba(14, 10, 26, 0.7); }
+.party .pedal { background: rgba(14, 10, 26, 0.7); }
+
+/* The switch itself: a glittering rainbow pill. */
+.party .party-btn {
+  color: #fff;
+  background: linear-gradient(90deg, #ff2d95, #ffb800, #3dff8c, #2de2ff, #7a5cff, #ff2d95) 0 0 / 300% 100%;
+  animation: party-slide 2.4s linear infinite;
+}
+.party .party-btn svg { animation: party-spin 1.6s linear infinite; }
+
+/* Brand letters wave and cycle colour. */
+.party .brand span { display: inline-block; animation: party-wave 1.1s ease-in-out infinite, party-rainbow 2s linear infinite; }
+
+/* Start button and switches glow in rainbow. */
+.party .start:not(.on) {
+  background: linear-gradient(90deg, #ff2d95, #ffb800, #3dff8c, #2de2ff, #7a5cff, #ff2d95) 0 0 / 300% 100%;
+  animation: party-slide 3s linear infinite;
+}
+.party .toggle[aria-checked="true"] .knob { background: linear-gradient(90deg, #ff2d95, #7a5cff); }
+.party .seg.active { background: linear-gradient(90deg, #ff2d95, #7a5cff); color: #fff; }
+
+/* Sound list: every icon bounces in a stagger, the chosen pack throbs. */
+.party .pack .glyph { animation: party-bounce 0.9s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
+.party .pack[aria-checked="true"] { background: rgba(255, 45, 149, 0.22); }
+.party .pack[aria-checked="true"] .glyph {
+  background: linear-gradient(135deg, #ff2d95, #7a5cff 50%, #2de2ff) 0 0 / 200% 200%;
+  animation: party-bounce 0.9s cubic-bezier(0.3, 0, 0.3, 1) infinite, party-slide 1.8s linear infinite;
+}
+.party .pack .check { stroke: #ff2d95; }
+
+/* Gauge: rainbow ring and power arcs, neon readout. */
+.party .arc { stroke: url(#partyGrad); stroke-width: 18; }
+.party .track { stroke: rgba(255, 255, 255, 0.07); }
+.party .load-arc { stroke: #3dff8c; stroke-width: 8; }
+.party .brake-arc { stroke: #ff2d55; stroke-width: 8; }
+.party .ticks line.lit { stroke: #fff; }
+.party .ticks text.lit { fill: #fff; }
+.party .unit { fill: #fff; }
+.party .gauge, .party .drive, .party .readout { will-change: transform; }
+.party .readout { transform-box: fill-box; transform-origin: center; }
+.party .gear rect { fill: #7a5cff; }
+.party.hyper .gauge { animation: party-glitch 0.18s steps(2) infinite; }
+
+/* Overlays */
+.party-flash { position: absolute; inset: 0; background: #fff; opacity: 0; will-change: opacity; }
+.party-brake { position: absolute; inset: 0; opacity: 0; will-change: opacity;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(255, 20, 60, 0.75) 100%); }
+.party-hype { position: absolute; inset: 0; opacity: 0; will-change: opacity;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(45, 226, 255, 0.45) 100%); }
+.party-slam {
+  position: absolute; left: 0; right: 0; top: 34%; text-align: center; opacity: 0;
+  font-size: clamp(64px, 11vw, 168px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; white-space: nowrap;
+  color: #fff; -webkit-text-stroke: 3px #ff2d95;
+  text-shadow: 6px 6px 0 #7a5cff, -6px -6px 0 #2de2ff;
+}
+.party-slam.go { animation: party-slam 1.1s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.party-slam.small { font-size: clamp(44px, 7vw, 104px); }
+
+@keyframes party-slide { to { background-position: 300% 0; } }
+@keyframes party-spin { to { transform: rotate(360deg); } }
+@keyframes party-wave { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-8px) rotate(-8deg); } 75% { transform: translateY(4px) rotate(6deg); } }
+@keyframes party-rainbow { 0% { color: #ff2d95; } 20% { color: #ffb800; } 40% { color: #3dff8c; } 60% { color: #2de2ff; } 80% { color: #7a5cff; } 100% { color: #ff2d95; } }
+@keyframes party-bounce { 0%, 100% { transform: translateY(0) scale(1) rotate(0); } 30% { transform: translateY(-7px) scale(1.12) rotate(-10deg); } 60% { transform: translateY(2px) scale(0.94) rotate(8deg); } }
+@keyframes party-glitch { 0% { transform: translate(-3px, 1px) skewX(-2deg); } 50% { transform: translate(3px, -2px) skewX(2deg); } 100% { transform: translate(0, 0); } }
+@keyframes party-slam {
+  0% { opacity: 0; transform: scale(3.2) rotate(-12deg); }
+  18% { opacity: 1; transform: scale(0.9) rotate(4deg); }
+  30% { transform: scale(1.06) rotate(-2deg); }
+  70% { opacity: 1; transform: scale(1) rotate(0); }
+  100% { opacity: 0; transform: scale(0.6) translateY(-60px); }
+}

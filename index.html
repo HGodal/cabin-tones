@@ -9,10 +9,15 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230b0d10%22/%3E%3Cpath d=%22M8.2 22.5a9 9 0 1 1 15.6 0%22 fill=%22none%22 stroke=%22%23f4f6f8%22 stroke-width=%223%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M16 16l4.5-4.5%22 stroke=%22%233d9bff%22 stroke-width=%223%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
   <link rel="stylesheet" href="fonts/geist.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="party.css">
 </head>
 <body>
   <header class="top">
-    <h1 class="brand">CabinTones</h1>
+    <h1 class="brand" id="brand">CabinTones</h1>
+    <button id="partyBtn" class="party-btn" type="button" role="switch" aria-checked="false" title="Party mode: the whole dashboard dances to your speed and sound">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v3"/><circle cx="12" cy="13" r="7.5"/><path d="M4.5 13h15M12 5.5c2.2 2 3.2 4.6 3.2 7.5s-1 5.5-3.2 7.5M12 5.5c-2.2 2-3.2 4.6-3.2 7.5s1 5.5 3.2 7.5M6 8.5h12M6 17.5h12"/></svg>
+      <span>Party</span>
+    </button>
     <button id="fullscreenBtn" class="icon-btn" type="button" aria-label="Full screen" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="fs-enter" d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><path class="fs-exit" d="M9 4v3.5A1.5 1.5 0 0 1 7.5 9H4M20 9h-3.5A1.5 1.5 0 0 1 15 7.5V4M15 20v-3.5a1.5 1.5 0 0 1 1.5-1.5H20M4 15h3.5A1.5 1.5 0 0 1 9 16.5V20"/></svg>
     </button>
@@ -22,6 +27,12 @@
     <div class="gauge-wrap">
       <svg id="gauge" class="gauge" viewBox="8 6 384 340" role="img" aria-labelledby="gaugeLabel">
         <title id="gaugeLabel">Speedometer</title>
+        <defs>
+          <linearGradient id="partyGrad" gradientUnits="userSpaceOnUse" x1="20" y1="200" x2="380" y2="200">
+            <stop offset="0" stop-color="#ff2d95"/><stop offset="0.2" stop-color="#ffb800"/><stop offset="0.4" stop-color="#3dff8c"/>
+            <stop offset="0.6" stop-color="#2de2ff"/><stop offset="0.8" stop-color="#7a5cff"/><stop offset="1" stop-color="#ff2d95"/>
+          </linearGradient>
+        </defs>
         <g id="ticks" class="ticks"></g>
         <path id="track" class="track" pathLength="1000"/>
         <path id="arc" class="arc" pathLength="1000" stroke-dasharray="0 1000"/>
@@ -91,5 +102,6 @@
   <script src="crescendo.js"></script>
   <script src="pops.js"></script>
   <script src="app.js"></script>
+  <script src="party.js"></script>
 </body>
 </html>

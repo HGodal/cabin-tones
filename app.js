@@ -17,24 +17,140 @@
   let ctx = null, master = null, engine = null, watchId = null, wakeLock = null, lastFrame = 0;
   let lastPos = null;
 
-  // ---------- UI ----------
+  // ---------- speedometer ----------
+  const SVG = 'http://www.w3.org/2000/svg';
+  const GAUGE_MAX = 200;          // km/h at the end of the dial
+  const SWEEP = 135;              // degrees either side of 12 o'clock
+  const POWER_SWEEP = 36;         // the small power/brake arc at the top
+  const C = 200;
+  const pt = (r, deg) => {
+    const a = deg * Math.PI / 180;
+    return [C + r * Math.sin(a), C - r * Math.cos(a)];
+  };
+  const arcPath = (r, from, to) => {
+    const [x1, y1] = pt(r, from), [x2, y2] = pt(r, to);
+    const large = Math.abs(to - from) > 180 ? 1 : 0, sweep = to > from ? 1 : 0;
+    return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 ${large} ${sweep} ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  };
+  const speedToDeg = v => -SWEEP + (clamp(v, 0, GAUGE_MAX) / GAUGE_MAX) * SWEEP * 2;
+
+  $('track').setAttribute('d', arcPath(180, -SWEEP, SWEEP));
+  $('arc').setAttribute('d', arcPath(180, -SWEEP, SWEEP));
+  $('powerTrack').setAttribute('d', arcPath(104, -POWER_SWEEP, POWER_SWEEP));
+  $('loadArc').setAttribute('d', arcPath(104, 0, POWER_SWEEP));
+  $('brakeArc').setAttribute('d', arcPath(104, 0, -POWER_SWEEP));
+
+  const ticks = [];
+  for (let v = 0; v <= GAUGE_MAX; v += 10) {
+    const major = v % 20 === 0, deg = speedToDeg(v);
+    const [x1, y1] = pt(major ? 150 : 156, deg), [x2, y2] = pt(164, deg);
+    const line = document.createElementNS(SVG, 'line');
+    line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+    if (major) line.classList.add('major');
+    $('ticks').appendChild(line);
+    let label = null;
+    if (major) {
+      const [lx, ly] = pt(132, deg);
+      label = document.createElementNS(SVG, 'text');
+      label.setAttribute('x', lx.toFixed(1)); label.setAttribute('y', (ly + 5).toFixed(1));
+      label.setAttribute('text-anchor', 'middle');
+      label.textContent = v;
+      $('ticks').appendChild(label);
+    }
+    ticks.push({ v, line, label });
+  }
+
+  const dash = (el, f) => {
+    el.setAttribute('stroke-dasharray', `${(f * 1000).toFixed(1)} 1000`);
+    el.style.opacity = f < 0.004 ? 0 : 1;
+  };
+  let shownSpeed = -1;
+  function drawGauge() {
+    const v = Math.round(state.speed);
+    $('arc').setAttribute('stroke-dasharray', `${(clamp(state.speed / GAUGE_MAX, 0, 1) * 1000).toFixed(1)} 1000`);
+    dash($('loadArc'), clamp(state.load, 0, 1));
+    dash($('brakeArc'), clamp(state.brake, 0, 1));
+    if (v !== shownSpeed) {
+      shownSpeed = v;
+      $('speed').textContent = v;
+      ticks.forEach(t => {
+        const lit = t.v <= v && v > 0;
+        t.line.classList.toggle('lit', lit);
+        if (t.label) t.label.classList.toggle('lit', lit);
+      });
+    }
+  }
+
+  // ---------- sound list ----------
+  // Line icons, one stroke weight. Packs added later fall back to the speaker icon.
+  const ICONS = {
+    starship: '<path d="M12 2.8c2.9 2.2 4.3 5.4 4.3 9.2v4.2H7.7V12c0-3.8 1.4-7 4.3-9.2z"/><circle cx="12" cy="10" r="1.9"/><path d="M7.7 13.2 5 15.8V20l2.7-1.6M16.3 13.2 19 15.8V20l-2.7-1.6M10.4 19.2c.2 1.1.8 1.8 1.6 2.3.8-.5 1.4-1.2 1.6-2.3"/>',
+    jet: '<path d="M10.5 4.5a1.5 1.5 0 0 1 3 0v4.8l7.5 4.6v2l-7.5-2.3v4.6l2.2 1.6v1.7L12 20.4l-3.7 1.1v-1.7l2.2-1.6v-4.6L3 15.9v-2l7.5-4.6z"/>',
+    chip: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><rect x="10" y="10" width="4" height="4" rx=".6"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>',
+    steam: '<path d="M6 10.5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v5.5a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 16z"/><path d="M8.5 10.5h7v3h-7zM8.5 18.5 7 21.5M15.5 18.5l1.5 3"/><circle cx="9" cy="16" r=".4"/><circle cx="15" cy="16" r=".4"/><path d="M10 4.5a1.8 1.8 0 0 1 3.4-.8 1.6 1.6 0 0 1 2.6 1.3"/>',
+    v8: '<rect x="7.5" y="3" width="9" height="8" rx="1.5"/><path d="M7.5 5.8h9M7.5 8h9M12 11l-1.6 6"/><circle cx="10.4" cy="18.6" r="2.4"/>',
+    prop: '<circle cx="12" cy="12" r="1.7"/><path d="M12 10.3c-1.3-2.7-1.4-5.7 0-7.3 1.5 1.5 1.4 4.6 0 7.3z"/><path d="M12 10.3c-1.3-2.7-1.4-5.7 0-7.3 1.5 1.5 1.4 4.6 0 7.3z" transform="rotate(120 12 12)"/><path d="M12 10.3c-1.3-2.7-1.4-5.7 0-7.3 1.5 1.5 1.4 4.6 0 7.3z" transform="rotate(240 12 12)"/>',
+    analog: '<path d="M2.5 12c1.6-5.3 3.2-5.3 4.8 0s3.2 5.3 4.8 0 3.2-5.3 4.8 0 3.2 5.3 4.6 0"/>',
+    organ: '<path d="M3 20.5h18M5 20.5v-8M9 20.5V8M12 20.5V4.5M15 20.5V8M19 20.5v-8"/><path d="M8 11.5h2M11 8h2M14 11.5h2"/>',
+    wind: '<path d="M3 8.5h10a2.5 2.5 0 1 0-2.5-2.5M3 12.5h15a3 3 0 1 1-3 3M3 16.5h7"/>',
+    custom: '<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+    tractor: '<circle cx="16.5" cy="16" r="4.5"/><circle cx="16.5" cy="16" r="1.2"/><circle cx="5.5" cy="18" r="2.5"/><path d="M8 18h4M3 15.5V12h9.5l1-6.5h4l1 5.5M7 12V8.5"/>',
+    turbotractor: '<circle cx="16.5" cy="16" r="4.5"/><circle cx="16.5" cy="16" r="1.2"/><circle cx="5.5" cy="18" r="2.5"/><path d="M8 18h4M3 15.5V12h9.5l1-6.5h4l1 5.5M7 12V7M5.5 4.5h3"/>',
+    v12: '<path d="M5 21V4M5 4.5c3.5-2 6.5 2 10.5 0V12c-4 2-7-2-10.5 0"/><path d="M8.5 4v8M12 5v8M5 8.2c3.5-2 6.5 2 10.5 0"/>',
+    turbo: '<path d="M12 12a1.6 1.6 0 1 1 1.6 1.6A3.4 3.4 0 0 1 10.2 10a5.2 5.2 0 0 1 5.2-5.2 7 7 0 0 1 0 14H4"/>',
+    vintage: '<path d="M3 14.5h2.5l2-4.5h6l3 4.5H21v3H3z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M9.5 10V7.5h3V10"/>',
+    _default: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11"/>',
+  };
+  const CHECK = '<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7"/></svg>';
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
   const packsEl = $('packs');
   packs.forEach(p => {
     const b = document.createElement('button');
+    b.type = 'button';
     b.className = 'pack'; b.dataset.id = p.id;
-    b.innerHTML = `<b>${p.name}</b><small>${p.desc}</small>`;
+    b.setAttribute('role', 'radio');
+    b.innerHTML = `<span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[p.id] || ICONS._default}</svg></span>` +
+      `<span class="text"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></span>${CHECK}`;
     b.onclick = () => selectPack(p.id);
     packsEl.appendChild(b);
+    if (p.id === 'custom') {
+      const row = document.createElement('div');
+      row.className = 'custom-row'; row.id = 'customBox'; row.hidden = true;
+      row.innerHTML = `<label class="file-btn">Choose audio file<input type="file" id="customFile" accept="audio/*"></label>` +
+        `<span class="file-name" id="customName">The loop speeds up and gets louder as you go faster.</span>`;
+      packsEl.appendChild(row);
+    }
   });
+  packsEl.addEventListener('keydown', e => {
+    const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+    if (!(e.key in keys)) return;
+    e.preventDefault();
+    const i = packs.findIndex(p => p.id === state.packId);
+    const next = packs[(i + keys[e.key] + packs.length) % packs.length];
+    selectPack(next.id);
+    packsEl.querySelector(`[data-id="${next.id}"]`).focus();
+  });
+
   function selectPack(id) {
+    if (!packs.some(p => p.id === id)) id = packs[0].id;
     state.packId = id;
     localStorage.setItem('ct.pack', id);
-    document.querySelectorAll('.pack').forEach(b => b.classList.toggle('active', b.dataset.id === id));
-    $('customBox').hidden = id !== 'custom';
+    document.querySelectorAll('.pack').forEach(b => {
+      const on = b.dataset.id === id;
+      b.setAttribute('aria-checked', on);
+      b.tabIndex = on ? 0 : -1;
+    });
+    const box = $('customBox');
+    if (box) box.hidden = id !== 'custom';
     if (state.running) startEngine();
   }
   selectPack(state.packId);
+  const selected = packsEl.querySelector('[aria-checked="true"]');
+  if (selected) selected.scrollIntoView({ block: 'nearest' });
 
+  // ---------- mode, volume, pedals ----------
   document.querySelectorAll('.seg').forEach(b => b.onclick = () => {
     state.mode = b.dataset.mode;
     document.querySelectorAll('.seg').forEach(x => {
@@ -46,29 +162,61 @@
     updateStatus();
   });
 
-  $('volume').oninput = e => { if (master) master.gain.setTargetAtTime(+e.target.value, ctx.currentTime, 0.05); };
+  const vol = $('volume');
+  const savedVol = parseFloat(localStorage.getItem('ct.volume'));
+  if (!isNaN(savedVol)) vol.value = savedVol;
+  const paintVol = () => vol.style.setProperty('--fill', Math.round(vol.value * 100) + '%');
+  paintVol();
+  vol.oninput = () => {
+    paintVol();
+    localStorage.setItem('ct.volume', vol.value);
+    if (master) master.gain.setTargetAtTime(+vol.value, ctx.currentTime, 0.05);
+  };
 
   function holdButton(el, key) {
     const on = e => { e.preventDefault(); state[key] = true; el.classList.add('pressed'); };
     const off = () => { state[key] = false; el.classList.remove('pressed'); };
     el.addEventListener('pointerdown', on);
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, off));
+    el.addEventListener('contextmenu', e => e.preventDefault());
   }
   holdButton($('throttle'), 'throttle');
   holdButton($('brake'), 'braking');
 
-  $('customFile').onchange = async e => {
+  const customFile = $('customFile');
+  if (customFile) customFile.onchange = async e => {
     const file = e.target.files[0];
     if (!file) return;
     ensureAudio();
     await window.CabinTonesInit(ctx);
     try {
       window.CabinTonesCustomBuffer = await ctx.decodeAudioData(await file.arrayBuffer());
+      $('customName').textContent = file.name;
       if (state.running) startEngine();
     } catch (err) { alertStatus('Could not read that audio file.'); }
   };
 
   $('startBtn').onclick = () => state.running ? stop() : start();
+
+  // ---------- full screen ----------
+  const fsBtn = $('fullscreenBtn');
+  const root = document.documentElement;
+  const fsEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEnabled) {
+    fsBtn.hidden = false;
+    fsBtn.onclick = () => {
+      if (fsElement()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+    };
+    const sync = () => {
+      const on = !!fsElement();
+      root.classList.toggle('is-fullscreen', on);
+      fsBtn.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+    };
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+  }
 
   // ---------- audio ----------
   function ensureAudio() {
@@ -76,7 +224,7 @@
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       const comp = ctx.createDynamicsCompressor();
       master = ctx.createGain();
-      master.gain.value = +$('volume').value;
+      master.gain.value = +vol.value;
       master.connect(comp); comp.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') ctx.resume();
@@ -87,12 +235,17 @@
     engine = p.create(ctx, master);
   }
 
+  function setStartButton(on) {
+    $('startLabel').textContent = on ? 'Stop' : 'Start';
+    $('startBtn').classList.toggle('on', on);
+  }
+
   async function start() {
     ensureAudio();
     await window.CabinTonesInit(ctx);
     startEngine();
     state.running = true;
-    $('startBtn').textContent = 'Stop'; $('startBtn').classList.add('on');
+    setStartButton(true);
     if (state.mode === 'gps') startGps();
     try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {}
     lastFrame = performance.now();
@@ -104,7 +257,9 @@
     if (engine) { engine.stop(); engine = null; }
     stopGps();
     try { wakeLock && wakeLock.release(); } catch (e) {}
-    $('startBtn').textContent = 'Start'; $('startBtn').classList.remove('on');
+    setStartButton(false);
+    state.load = 0; state.brake = 0;
+    drawGauge();
     updateStatus();
   }
 
@@ -130,7 +285,8 @@
       updateStatus();
     }, err => {
       state.gpsFix = false;
-      alertStatus(err.code === 1 ? 'Location was blocked. Allow it in the browser, or use Test mode.' : 'Waiting for GPS…');
+      if (err.code === 1) alertStatus('Location was blocked. Allow it in the browser, or use Test mode.');
+      else alertStatus('Waiting for GPS…', 'waiting');
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
   }
   function stopGps() {
@@ -163,23 +319,24 @@
     }
 
     if (engine) engine.update({ speed: state.speed, load: state.load, brake: state.brake, now: ctx.currentTime });
-    $('speed').textContent = Math.round(state.speed);
-    $('loadBar').style.width = Math.round(state.load * 100) + '%';
+    drawGauge();
     requestAnimationFrame(frame);
   }
 
   // ---------- status ----------
-  let statusOverride = null;
-  function alertStatus(msg) { statusOverride = msg; $('status').textContent = msg; }
-  function updateStatus() {
-    statusOverride = null;
-    let s = 'Stopped';
-    if (state.running) {
-      if (state.mode === 'test') s = 'Test mode: hold the buttons below';
-      else s = state.gpsFix ? 'GPS locked' : 'Waiting for GPS…';
-    }
-    $('status').textContent = s;
+  function setStatus(text, kind) {
+    $('statusText').textContent = text;
+    $('status').dataset.state = kind;
   }
+  function alertStatus(msg, kind = 'error') { setStatus(msg, kind); }
+  function updateStatus() {
+    if (!state.running) return setStatus('Stopped', 'idle');
+    if (state.mode === 'test') return setStatus('Test mode: hold the pedals below', 'test');
+    setStatus(state.gpsFix ? 'GPS locked' : 'Waiting for GPS…', state.gpsFix ? 'locked' : 'waiting');
+  }
+
+  drawGauge();
+  updateStatus();
 
   // Expose for automated tests.
   window.CabinTones = { state, start, stop, selectPack };

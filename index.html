@@ -2,55 +2,81 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d10">
+  <meta name="color-scheme" content="dark">
   <title>CabinTones</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%232dd4bf%22/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230b0d10%22/%3E%3Cpath d=%22M8.2 22.5a9 9 0 1 1 15.6 0%22 fill=%22none%22 stroke=%22%23f4f6f8%22 stroke-width=%223%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M16 16l4.5-4.5%22 stroke=%22%233d9bff%22 stroke-width=%223%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="fonts/geist.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>Cabin<span>Tones</span></h1>
-    <p class="tag">Sounds that follow your speed.</p>
+  <header class="top">
+    <h1 class="brand">CabinTones</h1>
+    <button id="fullscreenBtn" class="icon-btn" type="button" aria-label="Full screen" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="fs-enter" d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><path class="fs-exit" d="M9 4v3.5A1.5 1.5 0 0 1 7.5 9H4M20 9h-3.5A1.5 1.5 0 0 1 15 7.5V4M15 20v-3.5a1.5 1.5 0 0 1 1.5-1.5H20M4 15h3.5A1.5 1.5 0 0 1 9 16.5V20"/></svg>
+    </button>
   </header>
 
-  <main>
-    <section class="gauge">
-      <div class="speed"><span id="speed">0</span><small>km/h</small></div>
-      <div class="bar"><div id="loadBar"></div></div>
-      <div class="status" id="status">Stopped</div>
-    </section>
+  <main class="drive" aria-label="Speed">
+    <div class="gauge-wrap">
+      <svg id="gauge" class="gauge" viewBox="8 6 384 340" role="img" aria-labelledby="gaugeLabel">
+        <title id="gaugeLabel">Speedometer</title>
+        <g id="ticks" class="ticks"></g>
+        <path id="track" class="track" pathLength="1000"/>
+        <path id="arc" class="arc" pathLength="1000" stroke-dasharray="0 1000"/>
+        <path id="powerTrack" class="power-track"/>
+        <path id="loadArc" class="load-arc" pathLength="1000" stroke-dasharray="0 1000"/>
+        <path id="brakeArc" class="brake-arc" pathLength="1000" stroke-dasharray="0 1000"/>
+        <text id="speed" class="readout" x="200" y="222" text-anchor="middle">0</text>
+        <text class="unit" x="200" y="262" text-anchor="middle">km/h</text>
+      </svg>
+      <p class="status" id="status" data-state="idle" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="statusText">Ready</span></p>
+    </div>
 
-    <section class="packs" id="packs" aria-label="Sound packs"></section>
-
-    <section class="custom" id="customBox" hidden>
-      <label>Your own loop (mp3, wav, ogg)
-        <input type="file" id="customFile" accept="audio/*">
-      </label>
-      <p class="hint">The loop speeds up and gets louder as you go faster.</p>
-    </section>
-
-    <section class="controls">
-      <div class="mode" role="radiogroup" aria-label="Mode">
-        <button class="seg active" data-mode="gps" role="radio" aria-checked="true">GPS drive</button>
-        <button class="seg" data-mode="test" role="radio" aria-checked="false">Test (parked)</button>
-      </div>
-      <button id="startBtn" class="start">Start</button>
-      <label class="vol">Volume <input type="range" id="volume" min="0" max="1" step="0.01" value="0.7"></label>
-    </section>
-
-    <section class="test" id="testBox" hidden>
-      <button id="throttle" class="pedal go">Hold to accelerate</button>
-      <button id="brake" class="pedal stop">Hold to brake</button>
-    </section>
+    <div class="pedals" id="testBox" hidden>
+      <button id="brake" class="pedal pedal-brake" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12h10"/></svg>
+        Hold to brake
+      </button>
+      <button id="throttle" class="pedal pedal-go" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v10M7 12h10"/></svg>
+        Hold to accelerate
+      </button>
+    </div>
   </main>
 
-  <footer>
-    <p>Location never leaves this browser. It is only used to work out your speed.</p>
-    <p>Unofficial fan project, not affiliated with any car maker. Keep the volume sensible and your eyes on the road.</p>
-  </footer>
+  <aside class="library" aria-labelledby="libraryTitle">
+    <h2 id="libraryTitle">Sound</h2>
+    <div class="packs" id="packs" role="radiogroup" aria-labelledby="libraryTitle"></div>
+    <footer class="fine">
+      <p>Location never leaves this browser. It is only used to work out your speed.</p>
+      <p>Unofficial fan project, not affiliated with any car maker. Keep the volume sensible and your eyes on the road.</p>
+    </footer>
+  </aside>
+
+  <nav class="dock" aria-label="Controls">
+    <button id="startBtn" class="start" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l10.5-6.5z"/><rect class="i-stop" x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>
+      <span id="startLabel">Start</span>
+    </button>
+
+    <div class="segmented" role="radiogroup" aria-label="Mode">
+      <button class="seg active" type="button" data-mode="gps" role="radio" aria-checked="true">GPS drive</button>
+      <button class="seg" type="button" data-mode="test" role="radio" aria-checked="false">Test (parked)</button>
+    </div>
+
+    <label class="volume">
+      <span class="sr">Volume</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/></svg>
+      <input type="range" id="volume" min="0" max="1" step="0.01" value="0.7">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5h3.5L11 6v12l-4.5-3.5H3z"/><path d="M14.5 9a4 4 0 0 1 0 6M17 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+    </label>
+  </nav>
 
   <script src="sounds.js"></script>
   <script src="analog.js"></script>
+  <script src="engines.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

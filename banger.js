@@ -2,11 +2,10 @@
 //
 // - Rolling along: a four-on-the-floor groove. The faster you go, the more
 //   of the track comes in (kick, offbeat bass, hats, chords).
-// - Hold the accelerator: the BUILD-UP. The kick drops out, a snare roll
-//   speeds up from quarters to 8ths to 16ths, a noise riser and a siren
-//   climb, and the chords open up.
-// - Let go (or hold it for the full two bars): a beat of silence, then the
-//   DROP. A huge impact, a distorted wobble bass ducking under the kick for
+// - 70 to 100 km/h: the BUILD-UP. The kick drops out, a snare roll speeds
+//   up from quarters to 8ths to 16ths, a noise riser and a siren climb, and
+//   the chords open up.
+// - Passing 100 km/h: a beat of silence, then the DROP. A huge impact, a distorted wobble bass ducking under the kick for
 //   eight bars. The faster you drive, the faster the wobble.
 //
 // Everything is synthesized live with the Web Audio API, in time with a
@@ -45,7 +44,7 @@
   const CHORDS = [[349.2, 415.3, 523.3], [277.2, 349.2, 415.3], [311.1, 415.3, 523.3], [311.1, 392.0, 466.2]];
 
   packs.splice(Math.max(0, packs.findIndex(p => p.id === 'custom')), 0, {
-    id: 'bassdrop', name: 'Bass drop', desc: 'Floor it to build, let go to drop',
+    id: 'bassdrop', name: 'Bass drop', desc: 'Builds up to 100 km/h, then drops',
     create(ctx, out) {
       const bus = G(ctx, 0.7); bus.connect(out);
       const verb = ctx.createConvolver(); verb.buffer = reverbIR(ctx, 2.2);
@@ -150,7 +149,7 @@
       let build = 0;            // 0..1 how far into the build-up
       let dropAt = 0, dropUntil = 0, gapFrom = 0;
       let step = 0, nextT = ctx.currentTime + 0.1, bpm = 126;
-      let speed = 0, load = 0, wobbleBar = 0;
+      let speed = 0, load = 0, wobbleBar = 0, armed = true;
 
       function playStep(t, dur) {
         const pos = step % 16, bar = Math.floor(step / 16), chord = bar % 4;
@@ -224,19 +223,19 @@
           bpm = 124 + clamp(s.speed / 10, 0, 6);
           const dur = 60 / bpm / 4;
 
-          // Song logic: build while the throttle is held, drop when released.
-          if (mode !== 'drop' && mode !== 'gap' && s.load > 0.5) { mode = 'build'; }
-          if (mode === 'build') {
-            if (s.load > 0.5) build = Math.min(1, build + (1 / 60) / (dur * 32)); // two bars to full
-            const full = build >= 1, released = s.load < 0.2;
-            if ((released && build > 0.2) || full) {
+          // Song logic: the build-up runs from 70 to 100 km/h, and the drop
+          // hits the moment you pass 100. It re-arms once you slow below 90.
+          if (s.speed < 90 && mode !== 'drop' && mode !== 'gap') armed = true;
+          if (armed && mode !== 'drop' && mode !== 'gap') {
+            if (s.speed >= 100) {
               // Go quiet on the next beat, then drop one beat later.
               const beat = dur * 4;
               gapFrom = nextT + ((4 - step % 4) % 4) * dur;
               dropAt = gapFrom + beat;
               dropUntil = dropAt + 8 * 16 * dur;
-              mode = 'gap';
-            } else if (released) { mode = 'groove'; build = 0; }
+              mode = 'gap'; build = 1; armed = false;
+            } else if (s.speed > 70) { mode = 'build'; build = clamp((s.speed - 70) / 30, 0, 1); }
+            else { mode = 'groove'; build = 0; }
           }
 
           // Riser follows the build.

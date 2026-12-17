@@ -316,6 +316,8 @@
         if (s.load < 0.2 && s.load >= 0) { if (prevLoad < 0.2) pullStart = null; }
         prevLoad = s.load;
         if (lifted && pops) pops.fire(now + 0.04, lifted);
+        // Quickshifter / flat-shift: a quick crackle on every upshift under load.
+        if (spec.shiftPops && pops && shifted > 0 && s.load > 0.5) pops.fire(now + 0.01, spec.shiftPops);
         if (extras) extras.update(s, { rpm, rn, th, gear: g, shifted, cutting, overrun, now, dt, lifted });
         this.gear = g + 1;
         return { gear: g + 1, rpm: Math.round(rpm) };
@@ -480,10 +482,291 @@
     }
   });
 
+
+  // ---------- round two: rotary, boxer, superbike, rally, monster truck ----------
+
+  // Rotary: two rotors, a smooth buzzing "brap" that loves to rev to 9,000,
+  // a lumpy idle from the porting, and famously loud flames and pops.
+  engines.push({
+    id: 'rotary', name: 'Rotary', desc: 'Buzzing brap and big flames',
+    spec: {
+      seed: 61, baseRpm: 5000, cycles: 120,
+      firing: [0, 180, 360, 540], cylAmp: [1, 0.86], jitterT: 0.02, jitterA: 0.18,
+      on: { lobe: { amp: 1, att: 0.0002, dec: 0.0022 },
+            rings: [{ f: 900, dec: 0.003, amp: 0.6 }, { f: 2600, dec: 0.0012, amp: 0.4 }],
+            noise: { amp: 0.55, dec: 0.0025, lp: 0.6 } },
+      off: { lobe: { amp: 0.45, att: 0.0003, dec: 0.0018 },
+             rings: [{ f: 900, dec: 0.0025, amp: 0.35 }], noise: { amp: 0.5, dec: 0.002, lp: 0.5 } },
+      crackle: { prob: 0.09, amp: 1, dec: 0.004 },
+      idle: 1000, maxRpm: 9200, launch: 3000, gears: [8, 13, 19, 25, 31],
+      upLow: 3800, upHigh: 8800, down: 2200, shiftGap: 0.45, cut: 0.18, blip: 0.12,
+      tauUp: 0.09, tauDown: 0.2, tauShift: 0.06, wobble: 0.035,
+      offLevel: 1.2, crackleLevel: 0.7, level: 0.7, drive: 2.2, hp: 70,
+      toneBase: 1200, toneRpm: 0.7, toneLoad: 4000,
+      formants: [[500, 1.4, 4], [2000, 1.8, 4], [5000, 1, -3]],
+      pops: { seed: 8, level: 1, count: [8, 18], gap: [0.04, 0.14], thump: 120, thumpDec: 0.04, crack: 0.012, bright: 0.75, body: 700 }
+    }
+  });
+
+  // Flat-six boxer: the howling rear-engined sports car. Six evenly spaced
+  // pulses, a hollow metallic wail to 9,000, a lightning dual-clutch gearbox.
+  engines.push({
+    id: 'boxer', name: 'Flat-six', desc: 'Howling boxer to 9,000',
+    spec: {
+      seed: 67, baseRpm: 5500, cycles: 110,
+      firing: [0, 120, 240, 360, 480, 600], cylAmp: [1, 0.94, 0.98, 0.92, 1.02, 0.95], jitterT: 0.01, jitterA: 0.07,
+      on: { lobe: { amp: 1, att: 0.00025, dec: 0.0018 },
+            rings: [{ f: 1150, dec: 0.004, amp: 0.7 }, { f: 3300, dec: 0.0015, amp: 0.35 }],
+            noise: { amp: 0.3, dec: 0.0015, lp: 0.5 } },
+      off: { lobe: { amp: 0.4, att: 0.0003, dec: 0.0015 },
+             rings: [{ f: 1150, dec: 0.003, amp: 0.35 }], noise: { amp: 0.35, dec: 0.0015, lp: 0.45 } },
+      crackle: { prob: 0.02, amp: 1, dec: 0.003 },
+      idle: 950, maxRpm: 9000, launch: 3200, gears: [6.5, 10, 14, 18.5, 23, 28, 34],
+      upLow: 4200, upHigh: 8700, down: 2400, shiftGap: 0.2, cut: 0.05, blip: 0.1,
+      tauUp: 0.08, tauDown: 0.18, tauShift: 0.04, wobble: 0.006,
+      offLevel: 1.1, crackleLevel: 0.5, level: 0.65, drive: 1.6, hp: 90,
+      toneBase: 1500, toneRpm: 0.7, toneLoad: 4500,
+      formants: [[700, 1.2, 3], [2300, 1.4, 5], [6000, 1, -3]],
+      pops: { seed: 9, level: 0.7, count: [4, 9], gap: [0.05, 0.16], thump: 130, thumpDec: 0.035, crack: 0.01, bright: 0.7, body: 800 },
+      shiftPops: 0.45
+    }
+  });
+
+  // Superbike: an inline-four screaming to 14,000 rpm, with a quickshifter
+  // that crackles on every upshift and an auto-blipper on the way down.
+  engines.push({
+    id: 'superbike', name: 'Superbike', desc: 'Quickshifter pops to 14k',
+    spec: {
+      seed: 71, baseRpm: 8500, cycles: 160,
+      firing: [0, 180, 360, 540], cylAmp: [1, 0.93, 0.98, 0.9], jitterT: 0.01, jitterA: 0.08,
+      on: { lobe: { amp: 1, att: 0.00012, dec: 0.0012 },
+            rings: [{ f: 1800, dec: 0.002, amp: 0.55 }, { f: 4200, dec: 0.0009, amp: 0.3 }],
+            noise: { amp: 0.4, dec: 0.0012, lp: 0.6 } },
+      off: { lobe: { amp: 0.4, att: 0.0002, dec: 0.001 },
+             rings: [{ f: 1800, dec: 0.0015, amp: 0.25 }], noise: { amp: 0.4, dec: 0.001, lp: 0.5 } },
+      crackle: { prob: 0.04, amp: 1, dec: 0.003 },
+      idle: 1300, maxRpm: 14200, launch: 5000, gears: [5, 7.4, 9.4, 11.2, 12.8, 14.3],
+      upLow: 7000, upHigh: 13800, down: 4500, shiftGap: 0.25, cut: 0.045, blip: 0.08,
+      tauUp: 0.06, tauDown: 0.16, tauShift: 0.03, wobble: 0.008,
+      offLevel: 1.1, crackleLevel: 0.55, level: 0.6, drive: 1.8, hp: 120,
+      toneBase: 2200, toneRpm: 0.6, toneLoad: 5000,
+      formants: [[1100, 1.2, 3], [3000, 1.6, 4], [8000, 1, -3]],
+      pops: { seed: 10, level: 0.75, count: [5, 12], gap: [0.035, 0.12], thump: 150, thumpDec: 0.03, crack: 0.009, bright: 0.8, body: 1000 },
+      shiftPops: 0.5,
+      extras: (ctx, bus) => windKit(ctx, bus, 0.05)
+    }
+  });
+
+  // Rally car: turbo four with anti-lag. Let go of the throttle and it keeps
+  // banging and spitting to keep the turbo spinning. Straight-cut gear whine
+  // and gravel crunching under the tyres.
+  engines.push({
+    id: 'rally', name: 'Rally car', desc: 'Anti-lag bangs and gravel',
+    spec: {
+      seed: 73, baseRpm: 4000, cycles: 90,
+      firing: [0, 180, 360, 540], cylAmp: [1, 0.9, 0.96, 0.88], jitterT: 0.014, jitterA: 0.1,
+      on: { lobe: { amp: 1, att: 0.0003, dec: 0.0035 },
+            rings: [{ f: 520, dec: 0.005, amp: 0.55 }, { f: 1900, dec: 0.0018, amp: 0.45 }],
+            noise: { amp: 0.5, dec: 0.0035, lp: 0.5 } },
+      off: { lobe: { amp: 0.45, att: 0.0004, dec: 0.003 },
+             rings: [{ f: 520, dec: 0.004, amp: 0.3 }], noise: { amp: 0.5, dec: 0.003, lp: 0.5 } },
+      crackle: { prob: 0.22, amp: 1, dec: 0.005 }, // anti-lag: banging on every lift
+      idle: 1100, maxRpm: 8000, launch: 3800, gears: [7, 10.5, 14.5, 19, 24, 29.5],
+      upLow: 4500, upHigh: 7600, down: 3000, shiftGap: 0.3, cut: 0.07, blip: 0.1,
+      tauUp: 0.09, tauDown: 0.2, tauShift: 0.04, wobble: 0.01,
+      offLevel: 1.1, crackleLevel: 1.1, level: 0.7, drive: 2, hp: 70,
+      toneBase: 1000, toneRpm: 0.6, toneLoad: 3500,
+      formants: [[400, 1.3, 4], [1800, 1.8, 3], [4500, 1, -2]],
+      pops: { seed: 11, level: 0.85, count: [12, 26], gap: [0.03, 0.11], thump: 100, thumpDec: 0.05, crack: 0.014, bright: 0.7, body: 550 },
+      shiftPops: 0.55,
+      extras: (ctx, bus) => combine(
+        turboKit(ctx, bus, { onset: 1500, span: 2000, lagUp: 0.25, lagDown: 1.5, f0: 2200, f1: 8500, whistle: 0.03, hiss: 0.06, bov: false }),
+        gravelKit(ctx, bus),
+        gearWhineKit(ctx, bus, 34, 0.02)
+      )
+    }
+  });
+
+  // Monster truck: a huge supercharged V8. Lumpy cross-plane burble, the
+  // screaming supercharger belt whine on top, big tyre roar and big bangs.
+  engines.push({
+    id: 'monster', name: 'Monster truck', desc: 'Supercharged V8 whine',
+    spec: {
+      seed: 79, baseRpm: 2600, cycles: 50,
+      firing: [0, 90, 180, 270, 360, 450, 540, 630], cylAmp: [1, 0.72, 0.95, 0.8, 1.05, 0.7, 0.9, 0.82], jitterT: 0.018, jitterA: 0.12,
+      on: { lobe: { amp: 1, att: 0.0008, dec: 0.006 },
+            rings: [{ f: 160, dec: 0.012, amp: 0.8 }, { f: 520, dec: 0.004, amp: 0.4 }],
+            noise: { amp: 0.45, dec: 0.006, lp: 0.3 } },
+      off: { lobe: { amp: 0.5, att: 0.001, dec: 0.005 },
+             rings: [{ f: 160, dec: 0.01, amp: 0.45 }], noise: { amp: 0.3, dec: 0.005, lp: 0.3 } },
+      crackle: { prob: 0.05, amp: 1, dec: 0.006 },
+      idle: 850, maxRpm: 6800, launch: 2600, gears: [10, 18, 27, 38],
+      upLow: 3200, upHigh: 6200, down: 1800, shiftGap: 0.7, cut: 0.25, blip: 0.15,
+      tauUp: 0.18, tauDown: 0.3, tauShift: 0.1, wobble: 0.02,
+      offLevel: 1.2, crackleLevel: 0.6, level: 0.75, drive: 2, hp: 30,
+      toneBase: 500, toneRpm: 0.5, toneLoad: 2500,
+      formants: [[110, 1, 5], [380, 1.5, 3], [3000, 1, -4]],
+      pops: { seed: 12, level: 0.85, count: [4, 10], gap: [0.08, 0.25], thump: 65, thumpDec: 0.09, crack: 0.02, bright: 0.45, body: 250 },
+      extras: (ctx, bus) => combine(superchargerKit(ctx, bus), tyreKit(ctx, bus, 0.06))
+    }
+  });
+
+  // ---------- round two: no gearbox, just drama ----------
+
+  // Light cycle: a sci-fi electric racer. A thick detuned hum that climbs
+  // with speed through a resonant filter, a pulsing shimmer, and echo.
+  engines.push({
+    id: 'lightcycle', name: 'Light cycle', desc: 'Sci-fi electric racer',
+    create(ctx, out) {
+      const bus = node(ctx, 'gain', { gain: 0.4 }); bus.connect(out);
+      const echo = ctx.createDelay(1); echo.delayTime.value = 0.28;
+      const fb = node(ctx, 'gain', { gain: 0.35 }), wet = node(ctx, 'gain', { gain: 0.3 });
+      echo.connect(fb); fb.connect(echo); echo.connect(wet); wet.connect(bus);
+      const flt = node(ctx, 'lowpass', { frequency: 800, Q: 9 });
+      const trem = node(ctx, 'gain', { gain: 1 }), amp = node(ctx, 'gain', { gain: 0 });
+      flt.connect(trem); trem.connect(amp); amp.connect(bus); amp.connect(echo);
+      const oscs = [-9, 0, 9].map(d => { const o = sine(ctx, 70, 'sawtooth'); o.detune.value = d; o.connect(flt); return o; });
+      const subO = sine(ctx, 35, 'sine'), subG = node(ctx, 'gain', { gain: 0.4 }); subO.connect(subG); subG.connect(amp);
+      const hi = sine(ctx, 560, 'sine'), hiG = node(ctx, 'gain', { gain: 0 }); hi.connect(hiG); hiG.connect(bus); hiG.connect(echo);
+      const lfo = sine(ctx, 6, 'sine'), lfoG = node(ctx, 'gain', { gain: 0.25 }); lfo.connect(lfoG); lfoG.connect(trem.gain);
+      let lastSpeed = 0;
+      return {
+        update(s) {
+          const k = s.speed / 100, f = 55 + s.speed * 2.2 + s.load * 20;
+          oscs.forEach(o => set(o.frequency, f, s.now, 0.12));
+          set(subO.frequency, f / 2, s.now, 0.12);
+          set(hi.frequency, f * 8, s.now, 0.12);
+          set(hiG.gain, 0.008 + k * 0.02 + s.load * 0.015, s.now);
+          set(flt.frequency, 400 + k * 2500 + s.load * 3500, s.now, 0.08);
+          set(lfo.frequency, 4 + s.speed / 6, s.now);
+          const decel = clamp((lastSpeed - s.speed) * 20, 0, 1); lastSpeed = s.speed;
+          set(amp.gain, 0.25 + k * 0.25 + s.load * 0.25 + decel * 0.1, s.now, 0.1);
+        },
+        stop() { stopAll([...oscs, subO, hi, lfo, bus, echo]); }
+      };
+    }
+  });
+
+  // Fighter jet: turbine whine and roar, an afterburner that lights with a
+  // "whump" when you floor it, and a sonic boom as you pass 100 km/h. Above
+  // 100 you have outrun your own sound, so the engine goes muffled.
+  engines.push({
+    id: 'fighter', name: 'Fighter jet', desc: 'Afterburner, sonic boom at 100',
+    create(ctx, out) {
+      const bus = node(ctx, 'gain', { gain: 1 }); bus.connect(out);
+      const muffle = node(ctx, 'lowpass', { frequency: 18000, Q: 0.7 }); muffle.connect(bus);
+      const w1 = sine(ctx, 900), w2 = sine(ctx, 1800, 'triangle');
+      const wG = node(ctx, 'gain', { gain: 0 }), w2G = node(ctx, 'gain', { gain: 0.3 });
+      w1.connect(wG); w2.connect(w2G); w2G.connect(wG); wG.connect(muffle);
+      const n = noiseSrc(ctx, 3, 21);
+      const roarF = node(ctx, 'lowpass', { frequency: 400, Q: 0.7 }), roarG = node(ctx, 'gain', { gain: 0 });
+      n.connect(roarF); roarF.connect(roarG); roarG.connect(muffle);
+      const abF = node(ctx, 'lowpass', { frequency: 160, Q: 1.2 }), abG = node(ctx, 'gain', { gain: 0 });
+      const abShape = saturator(ctx, 3);
+      n.connect(abF); abF.connect(abShape); abShape.connect(abG); abG.connect(muffle);
+      const air = node(ctx, 'bandpass', { frequency: 900, Q: 0.5 }), airG = node(ctx, 'gain', { gain: 0 });
+      n.connect(air); air.connect(airG); airG.connect(bus);
+      const booms = popper(ctx, bus, { seed: 13, level: 1.5, count: [2, 2], gap: [0.13, 0.13], thump: 45, thumpDec: 0.3, crack: 0.06, bright: 0.35, body: 120 });
+      const rumble = popper(ctx, muffle, { seed: 14, level: 0.35, count: [1, 2], gap: [0.05, 0.1], thump: 50, thumpDec: 0.06, crack: 0.02, bright: 0.3, body: 150 });
+      let spool = 0, ab = 0, abHeld = 0, wasAb = false, armed = true, lastNow = null, nextRumble = 0;
+      return {
+        update(s) {
+          const dt = lastNow == null ? 0.016 : clamp(s.now - lastNow, 0, 0.1); lastNow = s.now;
+          const target = clamp(0.25 + s.speed / 180 + s.load * 0.55, 0, 1.2);
+          spool += (target - spool) * (1 - Math.exp(-dt / (target > spool ? 0.9 : 1.4)));
+          abHeld = s.load > 0.7 ? abHeld + dt : 0;
+          const abOn = abHeld > 0.4;
+          if (abOn && !wasAb) rumble.fire(s.now + 0.01, 1.4); // ignition whump
+          wasAb = abOn;
+          ab += ((abOn ? 1 : 0) - ab) * (1 - Math.exp(-dt / 0.25));
+          if (ab > 0.3 && s.now > nextRumble) { rumble.fire(s.now + 0.01, 0.6 + ab * 0.4); nextRumble = s.now + 0.05 + Math.random() * 0.15; }
+          set(w1.frequency, 600 + spool * 3200, s.now); set(w2.frequency, (600 + spool * 3200) * 2.02, s.now);
+          set(wG.gain, 0.02 + spool * 0.05, s.now);
+          set(roarF.frequency, 250 + spool * 1600 + ab * 1500, s.now);
+          set(roarG.gain, 0.12 + spool * 0.4 + ab * 0.3, s.now);
+          set(abG.gain, ab * 0.9, s.now, 0.08);
+          // Sonic boom when crossing 100 km/h, re-armed below 90.
+          if (s.speed < 90) armed = true;
+          if (armed && s.speed >= 100) { armed = false; booms.fire(s.now + 0.02, 1.4); }
+          const supersonic = s.speed >= 100;
+          set(muffle.frequency, supersonic ? 450 : 18000, s.now, supersonic ? 0.05 : 0.6);
+          set(airG.gain, supersonic ? 0.1 + clamp((s.speed - 100) / 100, 0, 1) * 0.15 : 0, s.now, 0.3);
+          set(air.frequency, 600 + s.speed * 4, s.now);
+        },
+        stop() { stopAll([w1, w2, n, bus]); booms.stop(); rumble.stop(); }
+      };
+    }
+  });
+
   // ---------- extra layers ----------
 
   function combine(...kits) {
     return { update(s, e) { kits.forEach(k => k.update(s, e)); }, stop() { kits.forEach(k => k.stop()); } };
+  }
+
+  // Supercharger: belt-driven, so its whine follows engine rpm exactly.
+  function superchargerKit(ctx, bus) {
+    const w = sine(ctx, 3000, 'sawtooth'), f = node(ctx, 'bandpass', { frequency: 3000, Q: 6 });
+    const g = node(ctx, 'gain', { gain: 0 }); w.connect(f); f.connect(g); g.connect(bus);
+    const w2 = sine(ctx, 4500), g2 = node(ctx, 'gain', { gain: 0 }); w2.connect(g2); g2.connect(bus);
+    return {
+      update(s, e) {
+        const fq = e.rpm * 0.9;
+        set(w.frequency, fq, e.now, 0.03); set(f.frequency, fq, e.now, 0.03); set(w2.frequency, fq * 1.5, e.now, 0.03);
+        set(g.gain, (0.03 + e.th * 0.09) * (0.3 + e.rn), e.now);
+        set(g2.gain, (0.006 + e.th * 0.02) * (0.3 + e.rn), e.now);
+      },
+      stop() { stopAll([w, w2, g, g2]); }
+    };
+  }
+
+  // Gravel under the tyres: crunchy noise grains, denser with speed.
+  function gravelKit(ctx, bus) {
+    const r = mulberry32(31), dest = node(ctx, 'gain', { gain: 1 }); dest.connect(bus);
+    const rumble = noiseSrc(ctx, 2, 33), rf = node(ctx, 'lowpass', { frequency: 250, Q: 0.7 }), rg = node(ctx, 'gain', { gain: 0 });
+    rumble.connect(rf); rf.connect(rg); rg.connect(bus);
+    const grain = rattler(ctx, dest, 2600, 1.2, 35), grain2 = rattler(ctx, dest, 900, 1, 36);
+    let next = 0;
+    return {
+      update(s, e) {
+        const k = clamp(s.speed / 80, 0, 1.3);
+        set(rg.gain, k * 0.12, e.now, 0.2);
+        if (s.speed > 3 && e.now > next) {
+          (r() < 0.6 ? grain : grain2)(e.now + 0.01, (0.05 + r() * 0.12) * k);
+          next = e.now + (0.3 + r()) / (8 + s.speed * 1.2);
+        }
+      },
+      stop() { stopAll([rumble, rg, dest]); }
+    };
+  }
+
+  // Straight-cut gearbox whine, pitch follows road speed.
+  function gearWhineKit(ctx, bus, hzPerKmh, amt) {
+    const w = sine(ctx, 400), g = node(ctx, 'gain', { gain: 0 }); w.connect(g); g.connect(bus);
+    return {
+      update(s, e) { set(w.frequency, 80 + s.speed * hzPerKmh, e.now, 0.05); set(g.gain, clamp(s.speed / 50, 0, 1) * amt * (e.th > 0.3 ? 0.6 : 1), e.now); },
+      stop() { stopAll([w, g]); }
+    };
+  }
+
+  // Big tyre roar.
+  function tyreKit(ctx, bus, amt) {
+    const n = noiseSrc(ctx, 2, 41), f = node(ctx, 'bandpass', { frequency: 200, Q: 0.8 }), g = node(ctx, 'gain', { gain: 0 });
+    n.connect(f); f.connect(g); g.connect(bus);
+    return {
+      update(s, e) { set(f.frequency, 120 + s.speed * 4, e.now); set(g.gain, clamp(s.speed / 80, 0, 1.2) * amt, e.now, 0.2); },
+      stop() { stopAll([n, g]); }
+    };
+  }
+
+  // Wind noise for open vehicles.
+  function windKit(ctx, bus, amt) {
+    const n = noiseSrc(ctx, 2, 43), f = node(ctx, 'bandpass', { frequency: 500, Q: 0.4 }), g = node(ctx, 'gain', { gain: 0 });
+    n.connect(f); f.connect(g); g.connect(bus);
+    return {
+      update(s, e) { set(f.frequency, 300 + s.speed * 6, e.now); set(g.gain, Math.pow(clamp(s.speed / 120, 0, 1.4), 2) * amt, e.now, 0.3); },
+      stop() { stopAll([n, g]); }
+    };
   }
 
   // Tractor transmission whine and a rattling bonnet.
@@ -580,7 +863,7 @@
 
   // Insert before "Your own loop" so that one stays last.
   const at = packs.findIndex(p => p.id === 'custom');
-  const items = engines.map(e => ({ id: e.id, name: e.name, desc: e.desc, create: (ctx, out) => buildEngine(ctx, out, Object.assign({ id: e.id }, e.spec)) }));
+  const items = engines.map(e => ({ id: e.id, name: e.name, desc: e.desc, create: e.create || ((ctx, out) => buildEngine(ctx, out, Object.assign({ id: e.id }, e.spec))) }));
   packs.splice(at < 0 ? packs.length : at, 0, ...items);
 
   window.CabinTonesEngines = { renderBuffers, buildEngine, engines };

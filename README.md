@@ -21,7 +21,10 @@ The silly packs live in `silly.js`.
 Open `index.html` in any browser and choose **Test (parked)**. Hold the accelerate button to hear a pack rev up.
 
 ## Host it
-Any static host works, for example GitHub Pages (Settings > Pages > Deploy from branch `main`).
+Live at https://cabin-tones.vercel.app, deployed by Vercel. Every push to `main` goes to production,
+and every other branch and pull request gets its own preview URL.
+
+Any other static host works too, for example GitHub Pages (Settings > Pages > Deploy from branch `main`).
 The page must be served over HTTPS for location to work.
 
 ## Add a sound pack

@@ -21,6 +21,12 @@ The silly packs live in `silly.js`. `banger.js` is Bass drop, an EDM track you p
 
 `crescendo.js` is Crescendo, music that grows with your speed: a lone flute when parked, then harp, strings, percussion, drums, horns and taiko join at set speeds, until an epic four-on-the-floor banger takes over from 85 km/h.
 
+## Party mode
+The **Party** switch at the top turns the whole dashboard into a light show that follows the drive (`party.js`, `party.css`).
+Speed drives the colour cycling, disco beams, warp-speed stars, confetti wind, wobble and icon bounce, with fireworks at every 20 km/h and a hyperdrive glitch above 120 km/h.
+Accelerating shoots flames, braking glows red and throws sparks, gear shifts fire shockwaves and a big "GEAR 3!", and lift-offs and loud moments in the sound (pops, bangs, drops) flash and shake the screen. Equalizer bars and the gauge's bass pulse follow the actual audio.
+Flashes are kept under three a second, and if the browser can't hold about 40 fps it switches to a lighter show by itself.
+
 ## Try it
 Open `index.html` in any browser and choose **Test (parked)**. Hold the accelerate button to hear a pack rev up.
 

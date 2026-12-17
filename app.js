@@ -125,6 +125,7 @@
     kazoo: '<path d="M3 10.5h12.5l5 -2v7l-5-2H3z"/><path d="M8 10.5V8.5h3v2"/>',
     clown: '<circle cx="12" cy="12" r="3.2"/><path d="M4 12a8 8 0 0 1 16 0"/><circle cx="12" cy="4" r="1.2"/><path d="M6.5 18.5c3.5 2.5 7.5 2.5 11 0"/>',
     duck: '<path d="M8 11.5a3.5 3.5 0 1 1 6.6 1.6c2.6-.4 4.9-1.5 6-3.1.6 5.4-2.8 9.5-8.6 9.5-4.4 0-7.5-2.4-7.5-5.2 0-1.4 1.3-2.4 3.5-2.8z"/><path d="M8 10.2 5 10.8l2.8 1.1"/><circle cx="10.6" cy="10.4" r=".4"/>',
+    bassdrop: '<rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="4.2"/><circle cx="12" cy="14.5" r="1.4"/><circle cx="12" cy="6.5" r="1.4"/>',
     _default: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11"/>',
   };
   const CHECK = '<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7"/></svg>';

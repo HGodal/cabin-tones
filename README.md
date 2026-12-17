@@ -11,8 +11,10 @@ Most sounds are generated live with the Web Audio API. The **Real recordings** s
 ## Real recordings
 Flat-plane V8, V10 supercar, Muscle V8, Dyno 16-valve four, Boxer four, Turbo-diesel pickup, Hillclimb V6 racer and F1 V8.
 
-`real.js` plays short seamless loops of real engines, each held at one known RPM. A small gearbox turns speed into RPM,
-every loop is pitch-shifted to follow it, and the two loops nearest the current RPM are crossfaded. The dyno pack also
+`real.js` plays short seamless loops of real engines, each held at one known RPM. A gearbox modelled on each car (real gear
+ratios, shift points, and shift speed: snappy dual-clutch, manual with a clutch gap, or a slow automatic) turns speed into RPM,
+every loop is pitch-shifted to follow it, and the two loops nearest the current RPM are crossfaded. Revs stay within about
+1.45 times the highest recorded loop, so nothing sounds sped-up (the F1 V8 therefore tops out near 11,700 rpm). The dyno pack also
 crossfades between full-load and zero-load recordings with the throttle. With Pops on, lifting off after a pull plays real
 recorded backfires. The files (about 0.7 MB in total, mono MP3) live in `recordings/` and load only when you pick a pack.
 Every file is CC0; sources and authors are listed in [`recordings/SOURCES.md`](recordings/SOURCES.md).

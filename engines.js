@@ -290,10 +290,10 @@
 
   // Turbo tractor: a big modern six-cylinder turbodiesel. Deeper and smoother
   // than the little three, with a loud turbo whistle that builds as you pull,
-  // a spool-down sigh when you lift, and the same farm gearbox. Diesels have no
-  // blow-off valve, so it sighs instead of going "pssh".
+  // and a pulling-tractor style big "PSSHH" blow-off plus exhaust pops and
+  // bangs when you lift after accelerating.
   engines.push({
-    id: 'turbotractor', name: 'Turbo tractor', desc: 'Big six turbodiesel whistle',
+    id: 'turbotractor', name: 'Turbo tractor', desc: 'Turbo whistle, blow-off and pops',
     spec: {
       seed: 19, baseRpm: 1500, cycles: 30,
       firing: [0, 120, 240, 360, 480, 600], cylAmp: [1, 0.9, 0.96, 0.87, 0.98, 0.92], jitterT: 0.012, jitterA: 0.1,
@@ -303,15 +303,16 @@
       off: { lobe: { amp: 0.5, att: 0.0015, dec: 0.009 },
              rings: [{ f: 78, dec: 0.028, amp: 0.45 }, { f: 300, dec: 0.006, amp: 0.2 }],
              noise: { amp: 0.25, dec: 0.008, lp: 0.2 }, knock: { amp: 0.5, dec: 0.0007 } },
+      crackle: { prob: 0.12, amp: 1, dec: 0.006 },
       idle: 800, maxRpm: 2300, launch: 550, gears: [4.5, 7.5, 11.5, 17, 24, 32, 42, 54],
       upLow: 1500, upHigh: 2100, down: 1100, shiftGap: 1, cut: 0.35, blip: 0,
       tauUp: 0.3, tauDown: 0.45, tauShift: 0.22, wobble: 0.02,
-      offLevel: 1.15, level: 0.75, drive: 1.7, hp: 30,
+      offLevel: 1.15, crackleLevel: 0.75, level: 0.75, drive: 1.7, hp: 30,
       toneBase: 450, toneRpm: 0.6, toneLoad: 1600,
       formants: [[110, 1, 5], [480, 1.6, 3], [2600, 2, -4]],
       extras: (ctx, bus) => combine(
         farmKit(ctx, bus, 0.7),
-        turboKit(ctx, bus, { onset: 1000, span: 900, lagUp: 1.1, lagDown: 0.9, f0: 2400, f1: 7200, whistle: 0.035, hiss: 0.07, bov: false })
+        turboKit(ctx, bus, { onset: 1000, span: 900, lagUp: 1.1, lagDown: 0.9, f0: 2400, f1: 7200, whistle: 0.035, hiss: 0.07, bov: true, bovFreq: 1700, bovLevel: 0.4 })
       )
     }
   });
@@ -440,13 +441,14 @@
     let boost = 0, lastTh = 0, lastBov = 0;
     function blowOff(t, amt) {
       const s = ctx.createBufferSource(); s.buffer = bovBuf;
-      const f = node(ctx, 'bandpass', { frequency: 2400, Q: 0.9 });
+      const bf = o.bovFreq || 2400;
+      const f = node(ctx, 'bandpass', { frequency: bf, Q: 0.9 });
       const g = node(ctx, 'gain', { gain: 0 }), flut = node(ctx, 'gain', { gain: 1 });
       s.connect(f); f.connect(flut); flut.connect(g); g.connect(bus);
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.28 * amt, t + 0.008);
+      g.gain.linearRampToValueAtTime((o.bovLevel || 0.28) * amt, t + 0.008);
       g.gain.setTargetAtTime(0, t + 0.05, 0.12);
-      f.frequency.setValueAtTime(2800, t); f.frequency.exponentialRampToValueAtTime(1400, t + 0.45);
+      f.frequency.setValueAtTime(bf * 1.15, t); f.frequency.exponentialRampToValueAtTime(bf * 0.58, t + 0.45);
       // compressor surge flutter: "pssh-tu-tu-tu"
       for (let i = 0; i < 8; i++) { const ti = t + 0.06 + i * (0.04 + i * 0.004); flut.gain.setValueAtTime(1, ti); flut.gain.setValueAtTime(0.25, ti + 0.02); }
       s.start(t); s.stop(t + 0.8);

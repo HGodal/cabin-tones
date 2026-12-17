@@ -195,6 +195,18 @@
     updateStatus();
   });
 
+  // Pops switch: lift-off pops and bangs on or off for every pack, remembered between visits.
+  window.CabinTonesSettings = window.CabinTonesSettings || {};
+  const popsBtn = $('popsBtn');
+  const paintPops = () => popsBtn.setAttribute('aria-checked', String(window.CabinTonesSettings.pops));
+  window.CabinTonesSettings.pops = localStorage.getItem('ct.pops') !== 'off';
+  paintPops();
+  popsBtn.onclick = () => {
+    window.CabinTonesSettings.pops = !window.CabinTonesSettings.pops;
+    localStorage.setItem('ct.pops', window.CabinTonesSettings.pops ? 'on' : 'off');
+    paintPops();
+  };
+
   const vol = $('volume');
   const savedVol = parseFloat(localStorage.getItem('ct.volume'));
   if (!isNaN(savedVol)) vol.value = savedVol;

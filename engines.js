@@ -298,7 +298,7 @@
         set(mix.on.gain, Math.sqrt(th) * 1.0, now, 0.03);
         set(mix.off.gain, Math.sqrt(1 - th) * spec.offLevel, now, 0.03);
         const overrun = th < 0.1 && s.speed > 8 ? clamp((rn - 0.15) * 2.2, 0, 1) : 0;
-        if (mix.crackle) set(mix.crackle.gain, overrun * spec.crackleLevel * (cutting ? 1.6 : 1), now, 0.05);
+        if (mix.crackle) set(mix.crackle.gain, ((window.CabinTonesSettings || {}).pops === false ? 0 : 1) * overrun * spec.crackleLevel * (cutting ? 1.6 : 1), now, 0.05);
 
         set(tone.frequency, Math.min(18000, spec.toneBase + rpm * spec.toneRpm + th * spec.toneLoad), now);
         set(drive.gain, spec.drive * (0.7 + 0.8 * th), now);
@@ -315,9 +315,10 @@
         }
         if (s.load < 0.2 && s.load >= 0) { if (prevLoad < 0.2) pullStart = null; }
         prevLoad = s.load;
-        if (lifted && pops) pops.fire(now + 0.04, lifted);
+        const popsOn = (window.CabinTonesSettings || {}).pops !== false; // user's Pops switch
+        if (lifted && pops && popsOn) pops.fire(now + 0.04, lifted);
         // Quickshifter / flat-shift: a quick crackle on every upshift under load.
-        if (spec.shiftPops && pops && shifted > 0 && s.load > 0.5) pops.fire(now + 0.01, spec.shiftPops);
+        if (spec.shiftPops && pops && popsOn && shifted > 0 && s.load > 0.5) pops.fire(now + 0.01, spec.shiftPops);
         if (extras) extras.update(s, { rpm, rn, th, gear: g, shifted, cutting, overrun, now, dt, lifted });
         this.gear = g + 1;
         return { gear: g + 1, rpm: Math.round(rpm) };

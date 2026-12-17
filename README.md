@@ -15,6 +15,8 @@ The engine packs in `analog.js` fire individual cylinder pulses (with small rand
 
 The packs in `engines.js` (tractors, V12, turbo four, vintage car) render a few seconds of individual combustion pulses into looping buffers, each pulse with its own small timing and strength wobble, and play them back faster or slower to follow the RPM from a small gearbox model. They need no AudioWorklet, so they also work when the page is opened from a local file.
 
+`pops.js` gives every pack without its own exhaust pops a themed lift-off pop (lasers, bubbles, an air horn and so on), controlled by the Pops switch.
+
 The silly packs live in `silly.js`. `banger.js` is Bass drop, an EDM track you play by driving: it builds from 70 km/h and drops when you pass 100 km/h.
 
 `crescendo.js` is Crescendo, music that grows with your speed: a lone flute when parked, then harp, strings, percussion, drums, horns and taiko join at set speeds, until an epic four-on-the-floor banger takes over from 85 km/h.

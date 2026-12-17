@@ -253,7 +253,10 @@
         set(env.gain, (0.55 + 0.45 * rn) * (0.75 + 0.25 * th) * (cutting ? 0.7 : 1), now, 0.04);
 
         if (extras) extras.update(s, { rpm, rn, th, gear: g, shifted, cutting, overrun, now, dt });
+        this.gear = g + 1;
+        return { gear: g + 1, rpm: Math.round(rpm) };
       },
+      gear: 1,
       stop() {
         stopAll([...Object.values(srcs), bus]);
         if (extras) extras.stop();
@@ -278,8 +281,8 @@
       off: { lobe: { amp: 0.55, att: 0.002, dec: 0.013 },
              rings: [{ f: 92, dec: 0.026, amp: 0.45 }, { f: 360, dec: 0.006, amp: 0.2 }],
              noise: { amp: 0.25, dec: 0.01, lp: 0.25 }, knock: { amp: 0.55, dec: 0.0008 } },
-      idle: 760, maxRpm: 2350, launch: 500, gears: [4, 7, 11, 17, 25, 34, 45, 56],
-      upLow: 1500, upHigh: 2150, down: 1050, shiftGap: 1.2, cut: 0.45, blip: 0,
+      idle: 760, maxRpm: 2350, launch: 500, gears: [3, 3.65, 4.43, 5.39, 6.55, 7.96, 9.67, 11.76, 14.29, 17.37, 21.11, 25.66, 31.19, 37.91, 46.07, 56], // 16 speeds, like a real farm tractor
+      upLow: 1500, upHigh: 2150, down: 1050, shiftGap: 0.9, cut: 0.35, blip: 0,
       tauUp: 0.35, tauDown: 0.4, tauShift: 0.25, wobble: 0.03,
       offLevel: 1.25, level: 0.75, drive: 1.6, hp: 35,
       toneBase: 500, toneRpm: 0.7, toneLoad: 1800,
@@ -304,8 +307,9 @@
              rings: [{ f: 78, dec: 0.028, amp: 0.45 }, { f: 300, dec: 0.006, amp: 0.2 }],
              noise: { amp: 0.25, dec: 0.008, lp: 0.2 }, knock: { amp: 0.5, dec: 0.0007 } },
       crackle: { prob: 0.12, amp: 1, dec: 0.006 },
-      idle: 800, maxRpm: 2300, launch: 550, gears: [4.5, 7.5, 11.5, 17, 24, 32, 42, 54],
-      upLow: 1500, upHigh: 2100, down: 1100, shiftGap: 1, cut: 0.35, blip: 0,
+      idle: 800, maxRpm: 2300, launch: 550, // 40 speeds: silly, but big tractors really do have dozens of gears.
+      gears: [2, 2.18, 2.37, 2.58, 2.81, 3.07, 3.34, 3.64, 3.96, 4.32, 4.7, 5.12, 5.58, 6.07, 6.61, 7.2, 7.85, 8.55, 9.31, 10.14, 11.04, 12.03, 13.1, 14.27, 15.54, 16.93, 18.44, 20.09, 21.88, 23.83, 25.96, 28.27, 30.79, 33.54, 36.53, 39.79, 43.34, 47.2, 51.41, 56],
+      upLow: 1500, upHigh: 2100, down: 1100, shiftGap: 0.35, cut: 0.2, blip: 0,
       tauUp: 0.3, tauDown: 0.45, tauShift: 0.22, wobble: 0.02,
       offLevel: 1.15, crackleLevel: 0.75, level: 0.75, drive: 1.7, hp: 30,
       toneBase: 450, toneRpm: 0.6, toneLoad: 1600,

@@ -69,6 +69,7 @@
           set(flutAmt.gain, s.speed < 2 ? 0.55 : 0.25 + (1 - s.load) * 0.25, s.now);
           set(level.gain, s.speed < 2 && s.load < 0.05 ? 0.25 : 0.45 + s.load * 0.35, s.now, 0.1);
           set(vibAmt.gain, 2 + pitch * 0.02, s.now);
+          return { gear: gear + 1 };
         },
         stop() { stopAll([voice, vib, flutter, bus]); }
       };

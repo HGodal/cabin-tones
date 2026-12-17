@@ -30,6 +30,10 @@
         <path id="brakeArc" class="brake-arc" pathLength="1000" stroke-dasharray="0 1000"/>
         <text id="speed" class="readout" x="200" y="222" text-anchor="middle">0</text>
         <text class="unit" x="200" y="262" text-anchor="middle">km/h</text>
+        <g id="gearBox" class="gear" visibility="hidden" aria-hidden="true">
+          <rect id="gearPill" x="150" y="284" width="100" height="40" rx="20"/>
+          <text id="gearText" x="200" y="311" text-anchor="middle">Gear 1</text>
+        </g>
       </svg>
       <p class="status" id="status" data-state="idle" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="statusText">Ready</span></p>
     </div>
@@ -77,6 +81,7 @@
   <script src="sounds.js"></script>
   <script src="analog.js"></script>
   <script src="engines.js"></script>
+  <script src="silly.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

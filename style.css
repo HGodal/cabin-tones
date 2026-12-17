@@ -85,6 +85,9 @@ svg { display: block; }
 .ticks text { fill: var(--ink-3); font-size: 15px; font-weight: 500; transition: fill 200ms var(--ease); }
 .ticks text.lit { fill: var(--ink); }
 .readout { fill: var(--ink); font-size: 124px; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.gear rect { fill: var(--raised-2); transition: fill 400ms var(--ease); }
+.gear text { fill: var(--ink); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gear.shift rect { fill: var(--blue); transition-duration: 0ms; }
 .unit { fill: var(--ink-2); font-size: 22px; font-weight: 500; letter-spacing: 0.01em; }
 
 .status {

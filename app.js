@@ -82,6 +82,28 @@
     }
   }
 
+  // Packs with a gearbox report the current gear (1, 2, 3...) either as
+  // update()'s return value { gear } or as an engine.gear property.
+  let shownGear = null, shiftTimer = 0;
+  function drawGear(gear) {
+    const g = Number.isFinite(gear) && gear > 0 ? Math.round(gear) : null;
+    if (g === shownGear) return;
+    const box = $('gearBox');
+    box.setAttribute('visibility', g ? 'visible' : 'hidden');
+    if (g) {
+      $('gearText').textContent = `Gear ${g}`;
+      const w = Math.max(100, $('gearText').getComputedTextLength() + 40);
+      $('gearPill').setAttribute('x', 200 - w / 2);
+      $('gearPill').setAttribute('width', w);
+      if (shownGear) {
+        box.classList.add('shift');
+        clearTimeout(shiftTimer);
+        shiftTimer = setTimeout(() => box.classList.remove('shift'), 60);
+      }
+    }
+    shownGear = g;
+  }
+
   // ---------- sound list ----------
   // Line icons, one stroke weight. Packs added later fall back to the speaker icon.
   const ICONS = {
@@ -100,6 +122,9 @@
     v12: '<path d="M5 21V4M5 4.5c3.5-2 6.5 2 10.5 0V12c-4 2-7-2-10.5 0"/><path d="M8.5 4v8M12 5v8M5 8.2c3.5-2 6.5 2 10.5 0"/>',
     turbo: '<path d="M12 12a1.6 1.6 0 1 1 1.6 1.6A3.4 3.4 0 0 1 10.2 10a5.2 5.2 0 0 1 5.2-5.2 7 7 0 0 1 0 14H4"/>',
     vintage: '<path d="M3 14.5h2.5l2-4.5h6l3 4.5H21v3H3z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M9.5 10V7.5h3V10"/>',
+    kazoo: '<path d="M3 10.5h12.5l5 -2v7l-5-2H3z"/><path d="M8 10.5V8.5h3v2"/>',
+    clown: '<circle cx="12" cy="12" r="3.2"/><path d="M4 12a8 8 0 0 1 16 0"/><circle cx="12" cy="4" r="1.2"/><path d="M6.5 18.5c3.5 2.5 7.5 2.5 11 0"/>',
+    duck: '<path d="M8 11.5a3.5 3.5 0 1 1 6.6 1.6c2.6-.4 4.9-1.5 6-3.1.6 5.4-2.8 9.5-8.6 9.5-4.4 0-7.5-2.4-7.5-5.2 0-1.4 1.3-2.4 3.5-2.8z"/><path d="M8 10.2 5 10.8l2.8 1.1"/><circle cx="10.6" cy="10.4" r=".4"/>',
     _default: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11"/>',
   };
   const CHECK = '<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7"/></svg>';
@@ -260,6 +285,7 @@
     setStartButton(false);
     state.load = 0; state.brake = 0;
     drawGauge();
+    drawGear(null);
     updateStatus();
   }
 
@@ -318,8 +344,10 @@
       state.brake += (clamp(-accel / 10, 0, 1) - state.brake) * 0.1;
     }
 
-    if (engine) engine.update({ speed: state.speed, load: state.load, brake: state.brake, now: ctx.currentTime });
+    let info = null;
+    if (engine) info = engine.update({ speed: state.speed, load: state.load, brake: state.brake, now: ctx.currentTime });
     drawGauge();
+    drawGear(info && info.gear != null ? info.gear : engine && engine.gear);
     requestAnimationFrame(frame);
   }
 

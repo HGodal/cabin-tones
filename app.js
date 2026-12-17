@@ -137,7 +137,7 @@
     b.type = 'button';
     b.className = 'pack'; b.dataset.id = p.id;
     b.setAttribute('role', 'radio');
-    b.innerHTML = `<span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[p.id] || ICONS._default}</svg></span>` +
+    b.innerHTML = `<span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[p.id] || p.icon || ICONS._default}</svg></span>` +
       `<span class="text"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></span>${CHECK}`;
     b.onclick = () => selectPack(p.id);
     packsEl.appendChild(b);

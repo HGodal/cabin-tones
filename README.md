@@ -17,6 +17,8 @@ The packs in `engines.js` (tractors, V12, turbo four, vintage car) render a few 
 
 The silly packs live in `silly.js`. `banger.js` is Bass drop, an EDM track you play by driving: hold the accelerator for the build-up, let go for the drop.
 
+`crescendo.js` is Crescendo, music that grows with your speed: a lone flute when parked, then harp, strings, percussion, drums, horns and taiko join at set speeds, until an epic four-on-the-floor banger takes over from 85 km/h.
+
 ## Try it
 Open `index.html` in any browser and choose **Test (parked)**. Hold the accelerate button to hear a pack rev up.
 
@@ -29,4 +31,5 @@ The page must be served over HTTPS for location to work.
 
 ## Add a sound pack
 Add an object to the `packs` list in `sounds.js` with `create(ctx, out)` returning `update(s)` and `stop()`.
+A pack can carry its own line icon as SVG markup in `icon`.
 `s` holds `speed` (km/h), `load` (0 to 1, accelerating), `brake` (0 to 1) and `now` (audio clock time).

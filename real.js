@@ -45,6 +45,15 @@
   // ---------- the engine ----------
 
   function build(ctx, out, spec) {
+    // Keep the engine close to the RPMs it was actually recorded at: pitching a
+    // loop far above its recording makes it sound sped-up rather than revved.
+    const rpms = spec.loops.map(l => l.rpm);
+    const topRpm = Math.min(spec.maxRpm, Math.max(...rpms) * (spec.stretch || 1.45));
+    const idleRpm = Math.max(spec.idle, Math.min(...rpms) * 0.7);
+    spec = Object.assign({}, spec, {
+      maxRpm: topRpm, idle: idleRpm,
+      upHigh: Math.min(spec.upHigh, topRpm * 0.97), upLow: Math.min(spec.upLow, topRpm * 0.8),
+    });
     const nodes = [];
     const bus = ctx.createGain(); bus.gain.value = 0; bus.connect(out);
     const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 6000; tone.Q.value = 0.5;
@@ -133,10 +142,10 @@
         if (s.speed < 1.5) g = 0;
         else if (now - st.lastShift > 0.35) {
           const up = spec.upLow + thr * (spec.upHigh - spec.upLow);
-          if (g < spec.gears.length - 1 && wheelRpm(s.speed, g) > up) { g++; shifted = 1; }
+          if (g < spec.gears.length - 1 && wheelRpm(s.speed, g) > up && wheelRpm(s.speed, g + 1) > spec.down * 1.15) { g++; shifted = 1; }
           else if (g > 0 && wheelRpm(s.speed, g) < spec.down) { g--; shifted = -1; }
         }
-        if (shifted) { st.lastShift = now; if (shifted > 0 && thr > 0.3) st.cutUntil = now + (spec.cut || 0.12); }
+        if (shifted) { st.lastShift = now; if (shifted > 0 && thr > 0.3 && spec.cut) st.cutUntil = now + spec.cut; }
         st.gear = g;
         const cutting = now < st.cutUntil;
         if (cutting) thr = 0;
@@ -144,7 +153,11 @@
         let target = Math.max(spec.idle, wheelRpm(s.speed, g));
         if (g === 0) target = Math.max(target, spec.idle + thr * (spec.launch || 1500));
         target = Math.min(target, spec.maxRpm);
-        const tau = cutting ? 0.06 : target > st.rpm ? 0.12 : 0.25;
+        // Revs fall to the next gear as fast as the gearbox shifts (snappy for a
+        // dual-clutch, slow for a torque-converter automatic), and rise on a
+        // downshift as the clutch bites.
+        const shifting = now - st.lastShift < 0.6;
+        const tau = shifting ? (target < st.rpm ? spec.shiftTau : spec.shiftTau * 0.8) : target > st.rpm ? (spec.tauUp || 0.12) : (spec.tauDown || 0.25);
         st.rpm += (target - st.rpm) * (1 - Math.exp(-dt / tau));
 
         // A little idle hunting so it never sounds frozen.
@@ -206,16 +219,16 @@
       id: 'rec-flatv8', name: 'Flat-plane V8', desc: 'Recorded Ferrari 360 Spider',
       spec: {
         loops: [{ file: 'v8f_idle.mp3', rpm: 1087 }, { file: 'v8f_rev.mp3', rpm: 1657 }, { file: 'v8f_hi.mp3', rpm: 4342 }],
-        idle: 1000, maxRpm: 8500, launch: 2500, gears: [8.5, 13, 18, 23, 28, 33],
-        upLow: 3500, upHigh: 8000, down: 2200, level: 0.8, pops: [3, 8]
+        idle: 1000, maxRpm: 8500, launch: 2500, gears: [8.9, 13.5, 18.1, 23, 28.3, 34.7], // six-speed F1-style paddle box
+        upLow: 3500, upHigh: 8300, down: 2400, cut: 0.15, shiftTau: 0.12, level: 0.8, pops: [3, 8]
       }
     },
     {
       id: 'rec-v10', name: 'V10 supercar', desc: 'Recorded Lamborghini Huracán',
       spec: {
         loops: [{ file: 'v10a_idle.mp3', rpm: 1602 }, { file: 'v10a_rev.mp3', rpm: 3735 }],
-        idle: 1150, maxRpm: 8000, launch: 2500, gears: [9, 14, 19, 24, 29, 34, 39],
-        upLow: 3500, upHigh: 7600, down: 2200, level: 0.8, pops: [4, 10]
+        idle: 1000, maxRpm: 8500, launch: 2500, gears: [9.5, 14.5, 20, 26, 32, 39, 46], // seven-speed dual-clutch
+        upLow: 3200, upHigh: 8300, down: 2200, cut: 0.04, shiftTau: 0.06, level: 0.8, pops: [4, 10]
       }
     },
     {
@@ -223,8 +236,8 @@
       spec: {
         loops: [{ file: 'v8x57_idle.mp3', rpm: 805 }, { file: 'v8x57_rev.mp3', rpm: 1444 },
                 { file: 'v8xbb_rev.mp3', rpm: 2265 }, { file: 'v8xsc_hi.mp3', rpm: 6478, gain: 0.9 }],
-        idle: 750, maxRpm: 6300, launch: 1800, gears: [11, 17, 25, 35, 45],
-        upLow: 2600, upHigh: 5800, down: 1500, level: 0.85, pops: [3, 7], hp: 22
+        idle: 750, maxRpm: 5200, launch: 1200, gears: [15, 28, 46, 66], // four-speed automatic
+        upLow: 1900, upHigh: 4800, down: 1100, cut: 0, shiftTau: 0.35, tauUp: 0.18, level: 0.85, pops: [3, 7], hp: 22
       }
     },
     {
@@ -234,40 +247,41 @@
                 { file: '190e_off_high.mp3', rpm: 6300, load: 'off' },
                 { file: '190e_off_idle.mp3', rpm: 1000, load: 'on' }, { file: '190e_on_mid.mp3', rpm: 2560, load: 'on' },
                 { file: '190e_on_high.mp3', rpm: 6210, load: 'on' }],
-        idle: 900, maxRpm: 6900, launch: 2000, gears: [8, 13.5, 20, 27, 33],
-        upLow: 3000, upHigh: 6500, down: 1700, level: 0.85, offLevel: 0.9, toneOff: 5000, toneOn: 8000, pops: [2, 5]
+        idle: 900, maxRpm: 7000, launch: 2000, gears: [7.7, 13.6, 21.5, 29.6, 37], // five-speed manual
+        upLow: 2800, upHigh: 6800, down: 1600, cut: 0.25, shiftTau: 0.2, level: 0.85, offLevel: 0.9, toneOff: 5000, toneOn: 8000, pops: [2, 5]
       }
     },
     {
       id: 'rec-boxer', name: 'Boxer four', desc: 'Recorded Subaru WRX and FR-S on a dyno',
       spec: {
         loops: [{ file: 'f4t_idle.mp3', rpm: 722 }, { file: 'f4_rev.mp3', rpm: 5472 }],
-        idle: 800, maxRpm: 7200, launch: 2500, gears: [8, 13, 19, 25, 31, 36],
-        upLow: 3200, upHigh: 6800, down: 1900, level: 0.8, pops: [3, 7]
+        idle: 800, maxRpm: 7000, launch: 2800, gears: [7.1, 12.5, 17.8, 25.2, 33], // five-speed manual
+        upLow: 2800, upHigh: 6800, down: 1600, cut: 0.25, shiftTau: 0.2, level: 0.8, pops: [3, 7]
       }
     },
     {
       id: 'rec-diesel', name: 'Turbo-diesel pickup', desc: 'Recorded modified Ford F350',
       spec: {
         loops: [{ file: 'd8_idle.mp3', rpm: 602 }, { file: 'd8_rev.mp3', rpm: 1727 }],
-        idle: 650, maxRpm: 3300, launch: 600, gears: [9, 15, 24, 34, 46, 58],
-        upLow: 1700, upHigh: 3000, down: 1100, level: 0.9, pops: [1, 3], hp: 20
+        idle: 650, maxRpm: 3300, launch: 500, gears: [14, 25, 38, 54], // four-speed automatic
+        upLow: 1700, upHigh: 3000, down: 1000, cut: 0, shiftTau: 0.4, tauUp: 0.25, stretch: 1.6, level: 0.9, pops: [1, 3], hp: 20
       }
     },
     {
       id: 'rec-hillclimb', name: 'Hillclimb V6 racer', desc: 'Recorded formula car at Fairbairn',
       spec: {
         loops: [{ file: 'f1_v6_a.mp3', rpm: 3768 }, { file: 'f1_v6_b.mp3', rpm: 5715 }, { file: 'f1_v6_c.mp3', rpm: 7037 }],
-        idle: 2600, maxRpm: 9000, launch: 3500, gears: [10, 14, 19, 24, 29],
-        upLow: 6000, upHigh: 8700, down: 4000, level: 0.75, cut: 0.06, pops: [4, 9]
+        idle: 2600, maxRpm: 9000, launch: 3500, gears: [10, 14, 19, 24, 29], // sequential
+        upLow: 6000, upHigh: 8700, down: 4000, cut: 0.05, shiftTau: 0.06, level: 0.75, pops: [4, 9]
       }
     },
     {
       id: 'rec-f1', name: 'F1 V8', desc: 'Recorded 2012 Red Bull Renault',
       spec: {
         loops: [{ file: 'f1_v8_a.mp3', rpm: 7141 }, { file: 'f1_v8_b.mp3', rpm: 8048 }],
-        idle: 5500, maxRpm: 17500, launch: 6000, gears: [5.5, 7.4, 9.4, 11.4, 13.4, 15.4, 17.4],
-        upLow: 12000, upHigh: 17000, down: 9000, level: 0.7, cut: 0.03, toneOff: 4000, pops: [6, 14]
+        // Per-gear road speeds of a real 2012 car, spread over the 5,000-11,700 rpm the two loops cover.
+        idle: 5000, maxRpm: 11700, launch: 4000, gears: [8.6, 11.6, 14.6, 17.6, 20.6, 23.6, 27.4], // seven-speed seamless
+        upLow: 9500, upHigh: 11400, down: 7000, cut: 0, shiftTau: 0.04, tauUp: 0.08, level: 0.7, toneOff: 4000, pops: [6, 14]
       }
     },
   ];

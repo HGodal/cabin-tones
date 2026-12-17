@@ -1,12 +1,21 @@
 # CabinTones
 
 Speed-reactive sounds for a car's built-in web browser. Open the page in the car, press **Start** and drive.
-All sounds are generated live with the Web Audio API, so there are no audio files to find or mix.
+Most sounds are generated live with the Web Audio API. The **Real recordings** section at the top of the list plays real recorded engines instead.
 
 ## How it works
 - **Speed:** the browser's location (GPS) API. Location never leaves the browser.
 - **Acceleration and braking:** worked out from how fast the speed changes.
 - **Sound:** each pack in `sounds.js` turns speed and acceleration into synthesizer settings.
+
+## Real recordings
+Flat-plane V8, V10 supercar, Muscle V8, Dyno 16-valve four, Boxer four, Turbo-diesel pickup, Hillclimb V6 racer and F1 V8.
+
+`real.js` plays short seamless loops of real engines, each held at one known RPM. A small gearbox turns speed into RPM,
+every loop is pitch-shifted to follow it, and the two loops nearest the current RPM are crossfaded. The dyno pack also
+crossfades between full-load and zero-load recordings with the throttle. With Pops on, lifting off after a pull plays real
+recorded backfires. The files (about 0.7 MB in total, mono MP3) live in `recordings/` and load only when you pick a pack.
+Every file is CC0; sources and authors are listed in [`recordings/SOURCES.md`](recordings/SOURCES.md).
 
 ## Sound packs
 Starship, Jet turbine, Retro 8-bit, Steam train, V8 muscle, Radial prop plane, Analog synth, Organ and rotary speaker, Wind rush, Farm tractor, Turbo tractor, V12 race car, Turbo four, Vintage car, Kazoo racer, Clown car, Rubber duck, Bass drop, Rotary, Flat-six, Superbike, Rally car, Monster truck, Light cycle, Fighter jet, and "Your own loop" (any audio file you pick).

@@ -139,7 +139,18 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const packsEl = $('packs');
+  // Packs with a `group` (like "Real recordings") get their own heading; the rest are "Synthesized".
+  let lastGroup = null;
+  const anyGroup = packs.some(p => p.group);
   packs.forEach(p => {
+    const group = p.group || 'Synthesized';
+    if (anyGroup && group !== lastGroup) {
+      const h = document.createElement('h3');
+      h.className = 'pack-group';
+      h.textContent = group;
+      packsEl.appendChild(h);
+      lastGroup = group;
+    }
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'pack'; b.dataset.id = p.id;

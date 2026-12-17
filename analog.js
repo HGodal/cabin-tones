@@ -3,6 +3,8 @@
 //   variations, like a real engine) into exhaust-pipe resonances.
 // - Tape wow/flutter, soft saturation and a small room reverb for warmth.
 (function () {
+  // Lift-off pops can be switched off in the page (CabinTonesSettings.pops).
+  const popsOn = () => (window.CabinTonesSettings || {}).pops !== false;
   const { clamp, noise, osc, gain, filter, set, chain, stopAll } = window.CabinTonesLib;
   const packs = window.CabinTonesPacks;
 
@@ -285,7 +287,7 @@
           const rpm = g.rpm + (s.speed < 3 ? lope : 0);
           set(eng.core.rate, rpm / 60 * 4, s.now, 0.03);   // a V8 fires 4 times per revolution
           set(eng.core.load, g.load, s.now, 0.03);
-          set(eng.core.overrun, g.overrun, s.now, 0.05);
+          set(eng.core.overrun, popsOn() ? g.overrun : 0, s.now, 0.05);
           set(eng.pre.gain, 1.0 + g.load * 1.4, s.now, 0.04);
           set(eng.muff.frequency, 300 + rpm * 0.12 + g.load * 1800, s.now, 0.05);
           set(eng.intake.gain, g.load * rpm / 6300 * 0.05, s.now, 0.05);
@@ -322,7 +324,7 @@
           rpm += (target - rpm) * 0.03; // heavy propeller: slow to change speed
           set(eng.core.rate, rpm / 60 * 4.5, s.now, 0.05);     // 9 cylinders, 4-stroke
           set(eng.core.load, s.load, s.now);
-          set(eng.core.overrun, s.load < 0.05 && rpm > 1700 ? 0.5 : 0, s.now);
+          set(eng.core.overrun, popsOn() && s.load < 0.05 && rpm > 1700 ? 0.5 : 0, s.now);
           set(eng.pre.gain, 0.9 + s.load * 1.2, s.now);
           set(eng.muff.frequency, 400 + rpm * 0.25 + s.load * 800, s.now);
           const blade = rpm * 0.6 / 60 * 3;                    // reduction gear, 3 blades

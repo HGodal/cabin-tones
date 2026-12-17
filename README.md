@@ -15,7 +15,7 @@ The engine packs in `analog.js` fire individual cylinder pulses (with small rand
 
 The packs in `engines.js` (tractors, V12, turbo four, vintage car) render a few seconds of individual combustion pulses into looping buffers, each pulse with its own small timing and strength wobble, and play them back faster or slower to follow the RPM from a small gearbox model. They need no AudioWorklet, so they also work when the page is opened from a local file.
 
-The silly packs live in `silly.js`. `banger.js` is Bass drop, an EDM track you play by driving: hold the accelerator for the build-up, let go for the drop.
+The silly packs live in `silly.js`. `banger.js` is Bass drop, an EDM track you play by driving: it builds from 70 km/h and drops when you pass 100 km/h.
 
 ## Try it
 Open `index.html` in any browser and choose **Test (parked)**. Hold the accelerate button to hear a pack rev up.

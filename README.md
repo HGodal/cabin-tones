@@ -34,6 +34,14 @@ The packs in `engines.js` (tractors, V12, turbo four, vintage car) render a few 
 
 The silly packs live in `silly.js`. `banger.js` is Bass drop, an EDM track you play by driving: it builds from 50 km/h and drops when you pass 80 km/h.
 
+`farts.js` is the **Fart packs** section at the bottom of the list: Classic fart, Wet fart, Squeaker and Tuba fart, plus Hold it in.
+Each fart is rendered sample by sample from a small model of a flap buzzing open and shut, with every puff a little different,
+sputters where the flap sticks shut, soft body resonances, and (for the wet ones) crackle and bubbles. The four regular packs follow
+a pretend gearbox like the Kazoo racer and sputter at idle. With Pops on, lifting off fires a matching burst of short farts; with
+Flutter on, a fart version of the stu-tu-tu with the same timing as `flutter.js`. **Hold it in** builds pressure while you
+accelerate (tummy rumbles and a strained squeak that climbs) and lets out one massive fart when you lift off: the longer you
+held it, the longer and bigger it is, up to about 6.5 seconds.
+
 `crescendo.js` is Crescendo, music that grows with your speed: a lone flute when parked, then harp, strings, percussion, drums, horns and taiko join at set speeds, until an epic four-on-the-floor banger takes over from 75 km/h.
 
 ## Party mode

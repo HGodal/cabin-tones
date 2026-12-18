@@ -89,7 +89,10 @@
     }
   }
 
-  function renderBuffers(ctx, spec) {
+  // Rendering takes a few hundred ms for the bigger engines, so it runs in slices
+  // and gives the page back between them instead of freezing it.
+  const breather = () => new Promise(r => setTimeout(r, 0));
+  async function renderBuffers(ctx, spec) {
     const sr = ctx.sampleRate;
     const cycleLen = Math.round(sr * 120 / spec.baseRpm);
     const N = cycleLen * spec.cycles;
@@ -101,7 +104,9 @@
       if (!p) continue;
       const d = new Float32Array(N);
       const r = mulberry32(spec.seed * 7 + mode.length);
+      let sliceStart = performance.now();
       for (const e of events) {
+        if (performance.now() - sliceStart > 12) { await breather(); sliceStart = performance.now(); }
         const start = ((e.t % N) + N) % N;
         if (mode === 'crackle') {
           if (e.pop < p.prob) addPop(d, N, sr, start + e.popAt * cycleLen / spec.firing.length * 2, p.amp * (0.4 + e.popAt), p.dec, r);
@@ -122,6 +127,7 @@
     return out;
   }
 
+  // Returns a promise of the buffers; each engine is rendered once per audio context.
   function getBuffers(ctx, spec) {
     ctx.__ctEngines = ctx.__ctEngines || {};
     return ctx.__ctEngines[spec.id] || (ctx.__ctEngines[spec.id] = renderBuffers(ctx, spec));
@@ -220,7 +226,6 @@
   // ---------- the generic engine ----------
 
   function buildEngine(ctx, out, spec) {
-    const bufs = getBuffers(ctx, spec);
     const bus = node(ctx, 'gain', { gain: spec.level }); bus.connect(out);
     const env = node(ctx, 'gain', { gain: 0 });
     const pre = node(ctx, 'gain', { gain: 1 });
@@ -232,17 +237,22 @@
     const formants = spec.formants.map(f => node(ctx, 'peaking', { frequency: f[0], Q: f[1], gain: f[2] }));
     [pre, drive, shaper, post, hp, tone, ...formants, env, bus].reduce((a, b) => (a.connect(b), b));
 
-    const when = ctx.currentTime + 0.03;
+    // The loops start once they are rendered (instantly if this engine was picked before).
     const srcs = {}, mix = {};
-    for (const k in bufs) {
-      const s = ctx.createBufferSource(); s.buffer = bufs[k]; s.loop = true;
-      s.playbackRate.value = spec.idle / spec.baseRpm;
-      mix[k] = node(ctx, 'gain', { gain: 0 });
-      s.connect(mix[k]); mix[k].connect(pre);
-      s.start(when);
-      srcs[k] = s;
-    }
-    env.gain.setTargetAtTime(1, when, 0.3); // gentle start, like turning the key
+    let stopped = false, rpmNow = spec.idle;
+    getBuffers(ctx, spec).then(bufs => {
+      if (stopped) return;
+      const when = ctx.currentTime + 0.03;
+      for (const k in bufs) {
+        const s = ctx.createBufferSource(); s.buffer = bufs[k]; s.loop = true;
+        s.playbackRate.value = rpmNow / spec.baseRpm;
+        mix[k] = node(ctx, 'gain', { gain: 0 });
+        s.connect(mix[k]); mix[k].connect(pre);
+        s.start(when);
+        srcs[k] = s;
+      }
+      env.gain.setTargetAtTime(1, when, 0.3); // gentle start, like turning the key
+    });
 
     const extras = spec.extras ? spec.extras(ctx, bus) : null;
     const pops = spec.pops ? popper(ctx, out, spec.pops) : null;
@@ -294,15 +304,16 @@
         const rn = clamp((rpm - spec.idle) / (spec.maxRpm - spec.idle), 0, 1);
 
         const pb = rpm / spec.baseRpm;
+        rpmNow = rpm;
         for (const k in srcs) set(srcs[k].playbackRate, pb, now, 0.02);
-        set(mix.on.gain, Math.sqrt(th) * 1.0, now, 0.03);
-        set(mix.off.gain, Math.sqrt(1 - th) * spec.offLevel, now, 0.03);
+        if (mix.on) set(mix.on.gain, Math.sqrt(th) * 1.0, now, 0.03);
+        if (mix.off) set(mix.off.gain, Math.sqrt(1 - th) * spec.offLevel, now, 0.03);
         const overrun = th < 0.1 && s.speed > 8 ? clamp((rn - 0.15) * 2.2, 0, 1) : 0;
         if (mix.crackle) set(mix.crackle.gain, ((window.CabinTonesSettings || {}).pops === false ? 0 : 1) * overrun * spec.crackleLevel * (cutting ? 1.6 : 1), now, 0.05);
 
         set(tone.frequency, Math.min(18000, spec.toneBase + rpm * spec.toneRpm + th * spec.toneLoad), now);
         set(drive.gain, spec.drive * (0.7 + 0.8 * th), now);
-        set(env.gain, (0.55 + 0.45 * rn) * (0.75 + 0.25 * th) * (cutting ? 0.7 : 1), now, 0.04);
+        if (srcs.on) set(env.gain, (0.55 + 0.45 * rn) * (0.75 + 0.25 * th) * (cutting ? 0.7 : 1), now, 0.04);
 
         // Lift-off: after a pull, letting go of the throttle sets off a string of
         // exhaust pops and bangs (and the blow-off valve on turbo packs).
@@ -325,6 +336,7 @@
       },
       gear: 1,
       stop() {
+        stopped = true;
         stopAll([...Object.values(srcs), bus]);
         if (pops) pops.stop();
         if (extras) extras.stop();
@@ -867,5 +879,10 @@
   const items = engines.map(e => ({ id: e.id, name: e.name, desc: e.desc, create: e.create || ((ctx, out) => buildEngine(ctx, out, Object.assign({ id: e.id }, e.spec))) }));
   packs.splice(at < 0 ? packs.length : at, 0, ...items);
 
-  window.CabinTonesEngines = { renderBuffers, buildEngine, engines };
+  // Renders every engine in the background, one after another, so picking one
+  // later starts at once. Called by the page a moment after Start.
+  async function prewarm(ctx) {
+    for (const e of engines) if (!e.create) { await getBuffers(ctx, Object.assign({ id: e.id }, e.spec)); await breather(); }
+  }
+  window.CabinTonesEngines = { renderBuffers, buildEngine, engines, prewarm };
 })();

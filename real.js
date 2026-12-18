@@ -120,7 +120,7 @@
     const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 6000; tone.Q.value = 0.5;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = spec.hp || 25; hp.Q.value = 0.7;
     hp.connect(tone); tone.connect(bus);
-    const popBus = ctx.createGain(); popBus.gain.value = spec.popLevel || 0.8; popBus.connect(out);
+    const popBus = ctx.createGain(); popBus.gain.value = spec.popLevel || 0.45; popBus.connect(out); // backfires sit under the engine
     nodes.push(bus, tone, hp, popBus);
 
     // Loops grouped by throttle: 'on', 'off' or 'any'.
@@ -155,10 +155,16 @@
       if (stopped) return;
       const t0 = ctx.currentTime + 0.03;
       bus.gain.setTargetAtTime(spec.level || 0.8, t0, 0.25); // like turning the key
-    }).catch(() => { /* offline or missing file: stay silent */ });
+    }).catch(() => {
+      // Offline or a missing file: stay silent, but say so instead of seeming broken.
+      if (!stopped) window.dispatchEvent(new CustomEvent('cabintones:problem', { detail: 'Could not load the recordings. Check the connection and pick the sound again.' }));
+    });
     Promise.all(BANGS.map(f => load(ctx, f))).then(b => { bangs = b; }).catch(() => {});
 
     // Equal-power crossfade across a group's loops in log-RPM.
+    // spec.xfade (optional) narrows each crossfade to the first part of the gap
+    // between two loops (a ratio, like 1.5), so a loop is never pitched far
+    // above its recording when the next loop is a long way up.
     function weights(list, rpm) {
       const w = list.map(() => 0);
       if (rpm <= list[0].rpm) w[0] = 1;
@@ -166,7 +172,7 @@
       else for (let i = 0; i < list.length - 1; i++) {
         const a = list[i].rpm, b = list[i + 1].rpm;
         if (rpm >= a && rpm <= b) {
-          const t = Math.log(rpm / a) / Math.log(b / a);
+          const t = clamp(Math.log(rpm / a) / Math.log(spec.xfade ? Math.min(b / a, spec.xfade) : b / a), 0, 1);
           w[i] = Math.cos(t * Math.PI / 2); w[i + 1] = Math.sin(t * Math.PI / 2);
           break;
         }
@@ -288,8 +294,10 @@
       id: 'rec-v10', name: 'V10 supercar', desc: 'Recorded Lamborghini Huracán',
       spec: {
         loops: [{ file: 'v10a_idle.mp3', rpm: 1602 }, { file: 'v10a_rev.mp3', rpm: 3735 }],
-        idle: 1000, maxRpm: 8500, launch: 2500, gears: [9.5, 14.5, 20, 26, 32, 39, 46], // seven-speed dual-clutch
-        upLow: 3200, upHigh: 8300, down: 2200, cut: 0.04, shiftTau: 0.06, level: 0.8, pops: [4, 10]
+        idle: 1000, maxRpm: 8500, launch: 2500, gears: [7, 10, 13.5, 17.5, 22, 27, 33], // seven-speed dual-clutch, shortened so it shifts at road speeds
+        // Only two recordings (1,602 and 3,735 rpm): let the high loop stretch further than the
+        // others so the V10 can rev past 6,500 rpm, and keep it near that loop while driving.
+        upLow: 4200, upHigh: 8300, down: 3000, cut: 0.04, shiftTau: 0.06, level: 0.8, pops: [4, 10], stretch: 1.8, xfade: 1.7
       }
     },
     {
@@ -316,8 +324,11 @@
       id: 'rec-boxer', name: 'Boxer four', desc: 'Recorded Subaru WRX and FR-S on a dyno',
       spec: {
         loops: [{ file: 'f4t_idle.mp3', rpm: 722 }, { file: 'f4_rev.mp3', rpm: 5472 }],
-        idle: 800, maxRpm: 7000, launch: 2800, gears: [7.1, 12.5, 17.8, 25.2, 33], // five-speed manual
-        upLow: 2800, upHigh: 6800, down: 1600, cut: 0.25, shiftTau: 0.2, level: 0.8, pops: [3, 7]
+        // There is no midrange recording, so this boxer is driven like a rally car: it stays
+        // between about 3,300 and 7,000 rpm, near the high loop, and leaves the idle loop
+        // quickly instead of pitching it up three or four times.
+        idle: 800, maxRpm: 7000, launch: 3200, gears: [5.6, 8.4, 11.6, 15.5, 20.5, 27], // six-speed, short rally ratios
+        upLow: 4600, upHigh: 6800, down: 3300, cut: 0.2, shiftTau: 0.15, level: 0.8, pops: [3, 7], xfade: 1.7
       }
     },
     {
@@ -332,7 +343,7 @@
       id: 'rec-hillclimb', name: 'Hillclimb V6 racer', desc: 'Recorded formula car at Fairbairn',
       spec: {
         loops: [{ file: 'f1_v6_a.mp3', rpm: 3768 }, { file: 'f1_v6_b.mp3', rpm: 5715 }, { file: 'f1_v6_c.mp3', rpm: 7037 }],
-        idle: 2600, maxRpm: 9000, launch: 3500, gears: [10, 14, 19, 24, 29], // sequential
+        idle: 2600, maxRpm: 9000, launch: 3500, gears: [5, 6.8, 8.8, 11, 13.5], // sequential, road gearing: first runs to about 43 km/h
         upLow: 6000, upHigh: 8700, down: 4000, cut: 0.05, shiftTau: 0.06, level: 0.75, pops: [4, 9]
       }
     },
@@ -340,8 +351,10 @@
       id: 'rec-f1', name: 'F1 V8', desc: 'Recorded 2012 Red Bull Renault',
       spec: {
         loops: [{ file: 'f1_v8_a.mp3', rpm: 7141 }, { file: 'f1_v8_b.mp3', rpm: 8048 }],
-        // Per-gear road speeds of a real 2012 car, spread over the 5,000-11,700 rpm the two loops cover.
-        idle: 5000, maxRpm: 11700, launch: 4000, gears: [8.6, 11.6, 14.6, 17.6, 20.6, 23.6, 27.4], // seven-speed seamless
+        // Road gearing: a real 2012 car runs first gear to about 100 km/h, which would make
+        // normal driving one long note. These ratios shift every 15 to 20 km/h instead, over
+        // the 5,000-11,700 rpm the two loops cover.
+        idle: 5000, maxRpm: 11700, launch: 4000, gears: [3.5, 4.6, 5.8, 7, 8.3, 9.7, 11.2], // seven-speed seamless
         upLow: 9500, upHigh: 11400, down: 7000, cut: 0, shiftTau: 0.04, tauUp: 0.08, level: 0.7, toneOff: 4000, pops: [6, 14]
       }
     },

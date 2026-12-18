@@ -16,7 +16,7 @@ ratios, shift points, and shift speed: snappy dual-clutch, manual with a clutch 
 every loop is pitch-shifted to follow it, and the two loops nearest the current RPM are crossfaded. Each loop's end is
 blended into its start when it loads, so it never clicks as it wraps, and each loop is played by two voices that keep
 jumping to random points in the recording with short crossfades, so it never repeats at a rhythm you can hear. Revs stay within about
-1.45 times the highest recorded loop, so nothing sounds sped-up (the F1 V8 therefore tops out near 11,700 rpm). The dyno pack also
+1.45 times the highest recorded loop (1.8 for the V10, which only has two), so nothing sounds sped-up (the F1 V8 therefore tops out near 11,700 rpm). The dyno pack also
 crossfades between full-load and zero-load recordings with the throttle. With Pops on, lifting off after a pull plays real
 recorded backfires. The files (about 0.7 MB in total, mono MP3) live in `recordings/` and load only when you pick a pack.
 Every file is CC0; sources and authors are listed in [`recordings/SOURCES.md`](recordings/SOURCES.md).
@@ -28,19 +28,26 @@ The engine packs in `analog.js` fire individual cylinder pulses (with small rand
 
 The packs in `engines.js` (tractors, V12, turbo four, vintage car) render a few seconds of individual combustion pulses into looping buffers, each pulse with its own small timing and strength wobble, and play them back faster or slower to follow the RPM from a small gearbox model. They need no AudioWorklet, so they also work when the page is opened from a local file.
 
-`pops.js` gives every pack without its own exhaust pops a themed lift-off pop (lasers, bubbles, an air horn and so on), controlled by the Pops switch.
+`pops.js` gives every pack without its own exhaust pops a themed lift-off pop (lasers, bubbles, a DJ drop and so on), controlled by the Pops switch (off by default).
 
 `flutter.js` adds turbo flutter, the "stu-tu-tu" a turbo car makes when you lift off after building boost, to every pack when the **Flutter** switch is on (off by default). Its timing comes from measuring real recordings: about 7 to 12 chirps after a normal pull (up to 18 after a long one), a steady 10 to 12 a second, each chirp pitched and falling about 40% through the run, with the last few fading out.
 
-The silly packs live in `silly.js`. `banger.js` is Bass drop, an EDM track you play by driving: it builds from 70 km/h and drops when you pass 100 km/h.
+The silly packs live in `silly.js`. `banger.js` is Bass drop, an EDM track you play by driving: it builds from 50 km/h and drops when you pass 80 km/h.
 
-`crescendo.js` is Crescendo, music that grows with your speed: a lone flute when parked, then harp, strings, percussion, drums, horns and taiko join at set speeds, until an epic four-on-the-floor banger takes over from 85 km/h.
+`crescendo.js` is Crescendo, music that grows with your speed: a lone flute when parked, then harp, strings, percussion, drums, horns and taiko join at set speeds, until an epic four-on-the-floor banger takes over from 75 km/h.
 
 ## Party mode
 The **Party** switch at the top turns the whole dashboard into a light show that follows the drive (`party.js`, `party.css`).
+It only runs while parked (Test mode, or below 5 km/h), pauses by itself as soon as you drive off, and leaves out the shaking, wobbling and flashing when the system asks for reduced motion.
 Speed drives the colour cycling, disco beams, warp-speed stars, confetti wind, wobble and icon bounce, with fireworks at every 20 km/h and a hyperdrive glitch above 120 km/h.
 Accelerating shoots flames, braking glows red and throws sparks, gear shifts fire shockwaves and a big "GEAR 3!", and lift-offs and loud moments in the sound (pops, bangs, drops) flash and shake the screen. Equalizer bars and the gauge's bass pulse follow the actual audio.
 Flashes are kept under three a second, and if the browser can't hold about 40 fps it switches to a lighter show by itself.
+
+## Safety and levels
+- All speed-based moments (the Bass drop, Crescendo's last layer) happen at 80 km/h or below, so nothing rewards driving faster.
+- Pops are off until you turn them on, and no pack makes a sound that could be mistaken for a car horn.
+- Every pack has a loudness trim (`TRIM_DB` in `app.js`, in dB, measured from a scripted test drive) so switching packs keeps about the same level, and the output runs through a limiter so loud moments never clip. The volume slider tops out a little below full scale.
+- In GPS mode, acceleration is the trend over the last few location fixes, so steady acceleration is not mistaken for lifting off.
 
 ## Try it
 Open `index.html` in any browser and choose **Test (parked)**. Hold the accelerate button to hear a pack rev up.

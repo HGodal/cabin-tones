@@ -5,14 +5,14 @@
 // never stumbles:
 //
 //    0 km/h  flute
-//    8 km/h  + harp arpeggios
-//   18 km/h  + strings and a soft bass
-//   30 km/h  + shaker and a soft kick
-//   42 km/h  + a full drum groove and a walking bass
-//   55 km/h  + horn swells and taiko drums
-//   70 km/h  + epic: supersaw chords, horn stabs, a lead doubling the flute,
+//    6 km/h  + harp arpeggios
+//   14 km/h  + strings and a soft bass
+//   24 km/h  + shaker and a soft kick
+//   34 km/h  + a full drum groove and a walking bass
+//   46 km/h  + horn swells and taiko drums
+//   60 km/h  + epic: supersaw chords, horn stabs, a lead doubling the flute,
 //              snare rolls into every phrase
-//   85 km/h  + the banger: four-on-the-floor kick, claps, rolling sidechained
+//   75 km/h  + the banger: four-on-the-floor kick, claps, rolling sidechained
 //              bass and a crash on every phrase
 //
 // The tempo climbs from 92 to 128 BPM with speed, and a noise riser swells as
@@ -49,7 +49,7 @@
   }
 
   // Speed (km/h) where each layer comes in. Level = how many have been passed.
-  const STEPS = [8, 18, 30, 42, 55, 70, 85];
+  const STEPS = [6, 14, 24, 34, 46, 60, 75]; // every layer is in by 75 km/h, so nothing rewards going faster
   const HYST = 4; // drop a level only this far below its step
 
   // D minor, the epic i - VI - III - VII: Dm, Bb, F, C.
@@ -410,7 +410,7 @@
         update(s) {
           speed = s.speed; load = s.load;
           const now = s.now;
-          const bpm = 92 + clamp(speed, 0, 100) * 0.36;
+          const bpm = 92 + clamp(speed, 0, 80) * 0.45; // tops out at 80 km/h too
           const dur = 60 / bpm / 4;
 
           // Riser: grows over the last 6 km/h before the next level, louder when accelerating.

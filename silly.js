@@ -15,12 +15,15 @@
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     return b;
   }
-  // One-shot helper: builds a little graph at time t and cleans up after.
-  function oneShot(ctx, dest, dur, build) {
+  // One-shot helper: builds a little graph that starts at time t and cleans up after.
+  // Everything stops dur seconds after t (not after now), so a sound scheduled a
+  // little ahead still plays in full.
+  function oneShot(ctx, dest, dur, build, t = ctx.currentTime) {
     const out = g(ctx, 1); out.connect(dest);
     const nodes = build(out);
-    nodes.forEach(n => n.stop && n.stop(ctx.currentTime + dur + 0.1));
-    setTimeout(() => stopAll([...nodes, out]), (dur + 0.5) * 1000);
+    const end = Math.max(t, ctx.currentTime) + dur + 0.1;
+    nodes.forEach(n => n.stop && n.stop(end));
+    setTimeout(() => stopAll([...nodes, out]), (end - ctx.currentTime + 0.4) * 1000);
   }
   // Pretend gearbox: 0..1 position within the current "gear", for shift-y sounds.
   function gearFrac(speed, tops) {
@@ -77,10 +80,10 @@
   });
 
   // 2. Clown car: a slide whistle that climbs as you speed up and slides down
-  // when you brake, a bulb horn "honk honk" when you set off, a "boing" when
+  // when you brake, a squeeze-toy "squeak squeak" when you set off, a "boing" when
   // you stop, and a tiny putt-putt engine underneath.
   silly.push({
-    id: 'clown', name: 'Clown car', desc: 'Slide whistle, honks and boings',
+    id: 'clown', name: 'Clown car', desc: 'Slide whistle, squeaks and boings',
     create(ctx, out) {
       const bus = g(ctx, 1.5); bus.connect(out);
       const whistle = o(ctx, 'sine', 500), wG = g(ctx, 0);
@@ -90,15 +93,18 @@
       breath.connect(bF); bF.connect(bG); bG.connect(bus);
       whistle.connect(wG); wG.connect(bus);
       const nb = noiseBuf(ctx, 0.2);
+      // A squeezed toy, not a car horn: a horn-like honk in the cabin can be
+      // mistaken for another car.
       function honk(t, pitch) {
         oneShot(ctx, bus, 0.3, dest => {
-          const r = o(ctx, 'sawtooth', pitch), ff = f(ctx, 'bandpass', 1100, 3), e = g(ctx, 0);
-          r.frequency.setValueAtTime(pitch * 0.8, t); r.frequency.linearRampToValueAtTime(pitch, t + 0.04);
-          r.frequency.linearRampToValueAtTime(pitch * 0.9, t + 0.2);
-          e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.35, t + 0.02); e.gain.setValueAtTime(0.35, t + 0.15); e.gain.linearRampToValueAtTime(0, t + 0.22);
-          r.connect(ff); ff.connect(e); e.connect(dest);
-          return [r];
-        });
+          const r = o(ctx, 'triangle', pitch * 3), vib = o(ctx, 'sine', 32), va = g(ctx, pitch * 0.25), e = g(ctx, 0);
+          vib.connect(va); va.connect(r.frequency);
+          r.frequency.setValueAtTime(pitch * 2.6, t); r.frequency.linearRampToValueAtTime(pitch * 3.4, t + 0.07);
+          r.frequency.linearRampToValueAtTime(pitch * 3, t + 0.2);
+          e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.16, t + 0.02); e.gain.setValueAtTime(0.16, t + 0.12); e.gain.linearRampToValueAtTime(0, t + 0.2);
+          r.connect(e); e.connect(dest);
+          return [r, vib];
+        }, t);
       }
       function boing(t) {
         oneShot(ctx, bus, 1.0, dest => {
@@ -109,7 +115,7 @@
           e.gain.setValueAtTime(0.4, t); e.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
           s.connect(e); e.connect(dest);
           return [s, lfo];
-        });
+        }, t);
       }
       function putt(t, amp) {
         const src = ctx.createBufferSource(); src.buffer = nb; src.playbackRate.value = 0.6;
@@ -158,7 +164,7 @@
           nose.connect(e); body.connect(e); e.connect(dest);
           n.start(t);
           return [v, n];
-        });
+        }, t);
       }
       function squeak(t) {
         oneShot(ctx, bus, 0.5, dest => {
@@ -169,7 +175,7 @@
           e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.12, t + 0.03); e.gain.setValueAtTime(0.12, t + 0.3); e.gain.linearRampToValueAtTime(0, t + 0.4);
           const s2g = g(ctx, 0.15); s.connect(e); s2.connect(s2g); s2g.connect(e); e.connect(dest);
           return [s, s2, lfo];
-        });
+        }, t);
       }
       let next = 0, lastBrake = 0, squeakAt = -99;
       return {

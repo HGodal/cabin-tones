@@ -16,6 +16,18 @@
 
   let ctx = null, master = null, analyser = null, engine = null, watchId = null, wakeLock = null, lastFrame = 0;
   let lastPos = null;
+  // GPS fixes (about one a second) from the last few seconds: { t: seconds, v: km/h }.
+  const fixes = [], FIX_WINDOW = 2.1; // about three fixes: steady enough for GPS noise, quick enough for lift-offs
+  // Least-squares slope of speed over time, in km/h per second.
+  function fixSlope() {
+    const n = fixes.length;
+    if (n < 2) return 0;
+    let mt = 0, mv = 0;
+    fixes.forEach(f => { mt += f.t / n; mv += f.v / n; });
+    let num = 0, den = 0;
+    fixes.forEach(f => { num += (f.t - mt) * (f.v - mv); den += (f.t - mt) ** 2; });
+    return den > 1e-6 ? num / den : 0;
+  }
 
   // ---------- speedometer ----------
   const SVG = 'http://www.w3.org/2000/svg';
@@ -207,11 +219,12 @@
     updateStatus();
   });
 
-  // Pops switch: lift-off pops and bangs on or off for every pack, remembered between visits.
+  // Pops switch: lift-off pops and bangs on or off for every pack, remembered between visits. Off by default:
+  // sudden bangs can startle a driver.
   window.CabinTonesSettings = window.CabinTonesSettings || {};
   const popsBtn = $('popsBtn');
   const paintPops = () => popsBtn.setAttribute('aria-checked', String(window.CabinTonesSettings.pops));
-  window.CabinTonesSettings.pops = localStorage.getItem('ct.pops') !== 'off';
+  window.CabinTonesSettings.pops = localStorage.getItem('ct.pops') === 'on'; // off until turned on
   paintPops();
   popsBtn.onclick = () => {
     window.CabinTonesSettings.pops = !window.CabinTonesSettings.pops;
@@ -231,6 +244,9 @@
   };
 
   const vol = $('volume');
+  // The slider's top end is a little below full scale, so the sound never drowns out the road (or a siren).
+  const MAX_GAIN = 0.85;
+  const volGain = () => +vol.value * MAX_GAIN;
   const savedVol = parseFloat(localStorage.getItem('ct.volume'));
   if (!isNaN(savedVol)) vol.value = savedVol;
   const paintVol = () => vol.style.setProperty('--fill', Math.round(vol.value * 100) + '%');
@@ -238,7 +254,7 @@
   vol.oninput = () => {
     paintVol();
     localStorage.setItem('ct.volume', vol.value);
-    if (master) master.gain.setTargetAtTime(+vol.value, ctx.currentTime, 0.05);
+    if (master) master.gain.setTargetAtTime(volGain(), ctx.currentTime, 0.05);
   };
 
   function holdButton(el, key) {
@@ -292,20 +308,77 @@
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       const comp = ctx.createDynamicsCompressor();
       master = ctx.createGain();
-      master.gain.value = +vol.value;
-      master.connect(comp); comp.connect(ctx.destination);
+      master.gain.value = volGain();
+      // After the gentle bus compressor: a fast limiter, then a soft clipper that
+      // rounds off anything the limiter is too slow to catch, so loud pops never
+      // reach the speakers as crackle.
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -4; limiter.knee.value = 0; limiter.ratio.value = 20;
+      limiter.attack.value = 0.001; limiter.release.value = 0.12;
+      const clip = ctx.createWaveShaper(), curve = new Float32Array(4096);
+      for (let i = 0; i < curve.length; i++) {
+        const x = (i / (curve.length - 1)) * 2 - 1, a = Math.abs(x);
+        curve[i] = Math.sign(x) * (a < 0.8 ? a : 0.8 + 0.18 * Math.tanh((a - 0.8) / 0.18)); // never above 0.98
+      }
+      clip.curve = curve; clip.oversample = '4x';
+      master.connect(comp); comp.connect(limiter); limiter.connect(clip); clip.connect(ctx.destination);
       // A side tap on the final mix, so Party mode can dance to the sound.
       analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
       analyser.smoothingTimeConstant = 0.55;
-      comp.connect(analyser);
+      clip.connect(analyser);
     }
     if (ctx.state === 'suspended') ctx.resume();
   }
+  // Each pack gets its own trim (in dB) so they all play at about the same loudness,
+  // and switching packs doesn't blast or seem to go quiet. Set from each pack's
+  // measured loudness at full throttle in a scripted test drive, aiming for about
+  // -11.5 LUFS at full volume. A pack object can override it with its own `trim`.
+  const TRIM_DB = {
+    'analog': 0.1,
+    'bassdrop': -1.1,
+    'boxer': -8.3,
+    'chip': 1.3,
+    'clown': -3.2,
+    'crescendo': -1.5,
+    'duck': 4.1,
+    'fighter': -7.6,
+    'jet': -3.9,
+    'kazoo': -1.1,
+    'lightcycle': -4.4,
+    'monster': -5.8,
+    'organ': -2.3,
+    'prop': -3.1,
+    'rally': -3.9,
+    'rec-boxer': 2.9,
+    'rec-diesel': 3.0,
+    'rec-dyno': -0.7,
+    'rec-f1': -0.8,
+    'rec-flatv8': 2.2,
+    'rec-hillclimb': 0.0,
+    'rec-muscle': 4.3,
+    'rec-v10': 3.5,
+    'rotary': -2.5,
+    'starship': 0.7,
+    'steam': 4.0,
+    'superbike': -4.8,
+    'tractor': -5.7,
+    'turbo': -4.7,
+    'turbotractor': -5.6,
+    'v12': -9.4,
+    'v8': -8.4,
+    'vintage': -4.8,
+    'wind': 8.0,
+  };
+  let trim = null;
   function startEngine() {
     if (engine) engine.stop();
+    if (trim) { const old = trim; setTimeout(() => { try { old.disconnect(); } catch (e) {} }, 300); }
     const p = packs.find(p => p.id === state.packId) || packs[0];
-    engine = p.create(ctx, master);
+    trim = ctx.createGain();
+    trim.gain.value = Math.pow(10, (p.trim != null ? p.trim : TRIM_DB[p.id] || 0) / 20);
+    trim.connect(master);
+    engine = p.create(ctx, trim);
   }
 
   function setStartButton(on) {
@@ -313,23 +386,41 @@
     $('startBtn').classList.toggle('on', on);
   }
 
+  // Bumped on every Start and Stop, so a slow start that was overtaken by a
+  // later tap (a double tap, or Stop while loading) gives up instead of playing.
+  let session = 0;
   async function start() {
+    if (state.running) return;
+    const my = ++session;
     ensureAudio();
     await window.CabinTonesInit(ctx);
+    if (my !== session || state.running) return;
     startEngine();
     state.running = true;
     setStartButton(true);
-    if (state.mode === 'gps') startGps();
-    try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+    updateStatus();
+    if (state.mode === 'gps') startGps(); // may replace the status with an error, so it goes after
     lastFrame = performance.now();
     requestAnimationFrame(frame);
-    updateStatus();
+    keepAwake();
+    // Render the heavier engine packs in the background so switching to them is instant.
+    if (window.CabinTonesEngines && window.CabinTonesEngines.prewarm) setTimeout(() => window.CabinTonesEngines.prewarm(ctx), 1500);
   }
+  // The browser drops the screen wake lock whenever the page is hidden; ask again when it comes back.
+  async function keepAwake() {
+    if (!state.running || document.visibilityState !== 'visible') return;
+    try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+  // Packs report problems (like recordings that would not load) through this event.
+  window.addEventListener('cabintones:problem', e => { if (state.running) alertStatus(e.detail || 'Something went wrong with this sound.'); });
   function stop() {
+    session++;
     state.running = false;
     if (engine) { engine.stop(); engine = null; }
     stopGps();
     try { wakeLock && wakeLock.release(); } catch (e) {}
+    wakeLock = null;
     setStartButton(false);
     state.load = 0; state.brake = 0;
     drawGauge();
@@ -353,8 +444,13 @@
         mps = lastPos ? haversine(lastPos.coords, pos.coords) / Math.max(0.2, (pos.timestamp - lastPos.timestamp) / 1000) : 0;
       }
       lastPos = pos;
-      state.target = Math.max(0, mps * 3.6);
-      if (state.target < 2) state.target = 0; // ignore GPS jitter when parked
+      let kmh = Math.max(0, mps * 3.6);
+      if (kmh < 2) kmh = 0; // ignore GPS jitter when parked
+      state.target = kmh;
+      // Keep the last few seconds of fixes: acceleration comes from their trend.
+      const now = performance.now() / 1000;
+      fixes.push({ t: now, v: kmh });
+      while (fixes.length > 2 && now - fixes[0].t > FIX_WINDOW) fixes.shift();
       state.gpsFix = true;
       updateStatus();
     }, err => {
@@ -365,7 +461,7 @@
   }
   function stopGps() {
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-    watchId = null; state.gpsFix = false; lastPos = null;
+    watchId = null; state.gpsFix = false; lastPos = null; fixes.length = 0;
   }
 
   // ---------- main loop ----------
@@ -373,7 +469,6 @@
     if (!state.running) return;
     const dt = clamp((t - lastFrame) / 1000, 0, 0.1);
     lastFrame = t;
-    const prev = state.speed;
 
     if (state.mode === 'test') {
       // Simple car physics for trying sounds while parked.
@@ -384,12 +479,20 @@
       state.load = state.throttle ? 1 : 0;
       state.brake = state.braking ? 1 : 0;
     } else {
-      // GPS updates about once per second; glide toward the latest reading.
-      state.speed += (state.target - state.speed) * (1 - Math.exp(-dt / 0.5));
-      const accel = (state.speed - prev) / Math.max(dt, 0.001); // km/h per second
+      // GPS updates about once a second. Acceleration is the trend of the last
+      // few fixes, so it stays steady between fixes instead of jumping at each
+      // one (which used to read as a lift-off every second). Between fixes the
+      // speed carries on along that trend, for at most 1.2 s if fixes stop.
+      const last = fixes[fixes.length - 1];
+      // No fresh fix for 3 s (a tunnel, say): hold the speed and stop "accelerating".
+      const accel = last && t / 1000 - last.t < 3 ? fixSlope() : 0; // km/h per second
+      const ahead = last ? clamp(t / 1000 - last.t, 0, 1.2) : 0;
+      const predicted = last ? Math.max(0, last.v + accel * ahead) : state.target;
+      state.speed += (predicted - state.speed) * (1 - Math.exp(-dt / 0.3));
+      const k = 1 - Math.exp(-dt / 0.25);
       const load = clamp(accel / 8, 0, 1);
-      state.load += (Math.max(load, state.speed > 5 ? 0.15 : 0) - state.load) * 0.1;
-      state.brake += (clamp(-accel / 10, 0, 1) - state.brake) * 0.1;
+      state.load += (Math.max(load, state.speed > 5 ? 0.15 : 0) - state.load) * k;
+      state.brake += (clamp(-accel / 10, 0, 1) - state.brake) * k;
     }
 
     let info = null;

@@ -2,10 +2,11 @@
 //
 // - Rolling along: a four-on-the-floor groove. The faster you go, the more
 //   of the track comes in (kick, offbeat bass, hats, chords).
-// - 70 to 100 km/h: the BUILD-UP. The kick drops out, a snare roll speeds
+// - 50 to 80 km/h: the BUILD-UP. The kick drops out, a snare roll speeds
 //   up from quarters to 8ths to 16ths, a noise riser and a siren climb, and
 //   the chords open up.
-// - Passing 100 km/h: a beat of silence, then the DROP. A huge impact, a distorted wobble bass ducking under the kick for
+// - Passing 80 km/h: a beat of silence, then the DROP. (Every trigger stays at or below
+//   80 km/h, so the song never rewards going faster than ordinary road limits.) A huge impact, a distorted wobble bass ducking under the kick for
 //   eight bars. The faster you drive, the faster the wobble.
 //
 // Everything is synthesized live with the Web Audio API, in time with a
@@ -44,7 +45,7 @@
   const CHORDS = [[349.2, 415.3, 523.3], [277.2, 349.2, 415.3], [311.1, 415.3, 523.3], [311.1, 392.0, 466.2]];
 
   packs.splice(Math.max(0, packs.findIndex(p => p.id === 'custom')), 0, {
-    id: 'bassdrop', name: 'Bass drop', desc: 'Builds up to 100 km/h, then drops',
+    id: 'bassdrop', name: 'Bass drop', desc: 'Builds up to 80 km/h, then drops',
     create(ctx, out) {
       const bus = G(ctx, 0.7); bus.connect(out);
       const verb = ctx.createConvolver(); verb.buffer = reverbIR(ctx, 2.2);
@@ -171,7 +172,7 @@
           hat(t, pos % 2 ? 1 : 0.6, pos % 4 === 2);
           // wobble: the filter snaps open and closes once per wobble period;
           // faster driving gives faster wobbles.
-          const per = speed > 70 ? 1 : speed > 30 ? Math.min(2, wobbleBar) : wobbleBar;
+          const per = speed > 50 ? 1 : speed > 30 ? Math.min(2, wobbleBar) : wobbleBar;
           if (pos % per === 0) {
             const top = 900 + energy * 2600 + Math.random() * 600;
             bassF.frequency.cancelScheduledValues(t);
@@ -223,18 +224,18 @@
           bpm = 124 + clamp(s.speed / 10, 0, 6);
           const dur = 60 / bpm / 4;
 
-          // Song logic: the build-up runs from 70 to 100 km/h, and the drop
-          // hits the moment you pass 100. It re-arms once you slow below 90.
-          if (s.speed < 90 && mode !== 'drop' && mode !== 'gap') armed = true;
+          // Song logic: the build-up runs from 50 to 80 km/h, and the drop
+          // hits the moment you pass 80. It re-arms once you slow below 70.
+          if (s.speed < 70 && mode !== 'drop' && mode !== 'gap') armed = true;
           if (armed && mode !== 'drop' && mode !== 'gap') {
-            if (s.speed >= 100) {
+            if (s.speed >= 80) {
               // Go quiet on the next beat, then drop one beat later.
               const beat = dur * 4;
               gapFrom = nextT + ((4 - step % 4) % 4) * dur;
               dropAt = gapFrom + beat;
               dropUntil = dropAt + 8 * 16 * dur;
               mode = 'gap'; build = 1; armed = false;
-            } else if (s.speed > 70) { mode = 'build'; build = clamp((s.speed - 70) / 30, 0, 1); }
+            } else if (s.speed > 50) { mode = 'build'; build = clamp((s.speed - 50) / 30, 0, 1); }
             else { mode = 'groove'; build = 0; }
           }
 

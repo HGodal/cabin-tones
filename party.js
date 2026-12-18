@@ -32,6 +32,11 @@
   let slowTime = 0, lite = false;
 
   let on = false, raf = 0, last = 0, T = 0;
+  // The show only runs while parked: in Test mode, or below 5 km/h in a real drive.
+  // While moving it pauses itself so the driver's screen stays calm.
+  let paused = false;
+  const PARK_KMH = 5;
+  const calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   let back, bctx, front, fctx, layer, flashEl, brakeEl, hypeEl, slamEl;
   let W = 0, H = 0, gx = 0, gy = 0, gr = 100, layoutAge = 99;
   const confetti = [], parts = [], stars = [];
@@ -54,7 +59,7 @@
     document.body.append(front, layer);
     for (let i = 0; i < 170; i++) stars.push(newStar(true));
     window.addEventListener('resize', resize);
-    window.addEventListener('cabintones:gear', e => on && gearShift(e.detail));
+    window.addEventListener('cabintones:gear', e => on && !paused && gearShift(e.detail));
   }
   function div(c) { const d = document.createElement('div'); d.className = c; return d; }
 
@@ -118,11 +123,31 @@
       for (let i = 0; i < 5; i++) firework(rnd(0.15, 0.85) * W, rnd(0.15, 0.45) * H, i * 0.12);
     } else {
       cancelAnimationFrame(raf);
-      html.classList.remove('hyper');
-      confetti.length = 0; parts.length = 0;
-      [driveEl, $('gauge'), $('speed'), $('packs')].forEach(el => { if (el) { el.style.transform = ''; el.style.fill = ''; } });
-      setRate(1);
+      calmPage();
+      paused = false;
+      btn.classList.remove('paused');
     }
+  }
+  function calmPage() {
+    html.classList.remove('hyper');
+    confetti.length = 0; parts.length = 0;
+    [driveEl, $('gauge'), $('speed'), $('packs')].forEach(el => { if (el) { el.style.transform = ''; el.style.fill = ''; } });
+    setRate(1);
+  }
+  const parked = () => { const s = st(); return !s.running || s.mode === 'test' || (s.speed || 0) < PARK_KMH; };
+  function pauseShow() {
+    paused = true;
+    html.classList.remove('party');
+    calmPage();
+    btn.classList.add('paused');
+    btn.title = 'Party mode pauses while you drive and comes back when you stop';
+  }
+  function resumeShow() {
+    paused = false;
+    html.classList.add('party');
+    btn.classList.remove('paused');
+    btn.title = 'Party mode: the whole dashboard dances to your speed and sound (only while parked)';
+    prevSpeed = speedNow();
   }
   btn.onclick = () => setParty(!on);
 
@@ -414,7 +439,10 @@
     raf = requestAnimationFrame(tick);
     const raw = (t - last) / 1000;
     const dt = clamp(raw, 0.001, 0.05);
-    last = t; T += dt;
+    last = t;
+    if (!parked()) { if (!paused) pauseShow(); return; }
+    if (paused) resumeShow();
+    T += dt;
     // If the car's browser can't keep up (under ~40 fps for two seconds), drop to a lighter show.
     if (!lite && raw > 0.025 && raw < 0.5) { if ((slowTime += dt) > 2) goLite(); } else slowTime = Math.max(0, slowTime - dt * 0.5);
     const s = st();
@@ -448,14 +476,15 @@
     const rumble = sp * 2.2 + shake;
     const dx = rnd(-1, 1) * rumble, dy = rnd(-1, 1) * rumble;
     const tilt = Math.sin(T * (1.5 + sp * 5)) * (1 + sp * 3);
-    driveEl.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) rotate(${tilt.toFixed(2)}deg)`;
+    if (calm.matches) { shake = 0; flash = 0; } // "Reduce motion": no shaking, wobbling or flashing
+    else driveEl.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) rotate(${tilt.toFixed(2)}deg)`;
     const pulse = 1 + bass * 0.07 + bassKick * 0.08;
-    $('gauge').style.transform = html.classList.contains('hyper') ? '' : `scale(${pulse.toFixed(3)})`;
-    $('speed').style.transform = `scale(${(1 + level * 0.6 + bassKick * 0.15).toFixed(3)}) rotate(${(Math.sin(T * 7) * sp * 4).toFixed(2)}deg)`;
+    if (!calm.matches) $('gauge').style.transform = html.classList.contains('hyper') ? '' : `scale(${pulse.toFixed(3)})`;
+    if (!calm.matches) $('speed').style.transform = `scale(${(1 + level * 0.6 + bassKick * 0.15).toFixed(3)}) rotate(${(Math.sin(T * 7) * sp * 4).toFixed(2)}deg)`;
     $('speed').style.fill = `hsl(${(hue + 180) % 360},100%,75%)`;
     const grad = $('partyGrad');
     if (grad) grad.setAttribute('gradientTransform', `rotate(${((hue * 2) % 360).toFixed(1)} 200 200)`);
-    $('packs').style.transform = `translateX(${(Math.sin(T * (2 + sp * 6)) * sp * 6).toFixed(1)}px)`;
+    if (!calm.matches) $('packs').style.transform = `translateX(${(Math.sin(T * (2 + sp * 6)) * sp * 6).toFixed(1)}px)`;
 
     flashEl.style.opacity = flash.toFixed(3);
     brakeEl.style.opacity = clamp(brake * 1.2 + (brake > 0.3 ? Math.sin(T * 14) * 0.15 : 0), 0, 1).toFixed(3);

@@ -51,6 +51,11 @@ Speed drives the colour cycling, disco beams, warp-speed stars, confetti wind, w
 Accelerating shoots flames, braking glows red and throws sparks, gear shifts fire shockwaves and a big "GEAR 3!", and lift-offs and loud moments in the sound (pops, bangs, drops) flash and shake the screen. Equalizer bars and the gauge's bass pulse follow the actual audio.
 Flashes are kept under three a second, and if the browser can't hold about 40 fps it switches to a lighter show by itself.
 
+While you drive, Party mode is sound only (`partysounds.js`): the screen stays calm and the button reads "Party (sound only)".
+A club beat joins in from 5 km/h and builds in layers with your speed (kick, then hi-hats from 20, bassline from 35, claps from 50, chord stabs from 65), its tempo climbing from 110 to 128 BPM.
+Passing 20, 40, 60 and 80 km/h sets off a "woo!" with a confetti-cannon pop, gear shifts fire a DJ zap, and braking muffles the beat until you let go.
+Everything tops out at 80 km/h. With the music packs (Bass drop, Crescendo) the extra beat stays out, so only the whoops, zaps and braking muffle play. The same sounds also play while parked.
+
 ## Safety and levels
 - All speed-based moments (the Bass drop, Crescendo's last layer) happen at 80 km/h or below, so nothing rewards driving faster.
 - Pops are off until you turn them on, and no pack makes a sound that could be mistaken for a car horn.

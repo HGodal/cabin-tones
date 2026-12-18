@@ -171,7 +171,7 @@ svg { display: block; }
 
 /* ---------- dock ---------- */
 .dock {
-  grid-area: dock; display: grid; grid-template-columns: minmax(220px, auto) auto auto minmax(220px, 1fr);
+  grid-area: dock; display: grid; grid-template-columns: minmax(220px, auto) auto auto auto minmax(220px, 1fr);
   align-items: center; gap: 20px;
 }
 .start {
@@ -208,7 +208,7 @@ svg { display: block; }
 .volume input:focus-visible { outline: none; }
 .volume:focus-within { outline: 3px solid var(--blue); outline-offset: 3px; }
 
-/* Pops on/off switch */
+/* Pops and Flutter on/off switches */
 .toggle {
   height: 76px; padding: 0 20px 0 22px; display: inline-flex; align-items: center; gap: 12px;
   border: 0; border-radius: 999px; background: var(--raised); color: var(--ink-2); font-size: 1.05rem; font-weight: 500; cursor: pointer;
@@ -236,7 +236,7 @@ svg { display: block; }
   .start { grid-column: 1 / -1; }
   .segmented { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
   .volume { grid-column: 1 / -1; }
-  .toggle { grid-column: 1 / -1; justify-content: space-between; }
+  .toggle { justify-content: space-between; }
   .packs { overflow: visible; }
 }
 @media (max-width: 480px) {

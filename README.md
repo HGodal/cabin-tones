@@ -30,7 +30,7 @@ The packs in `engines.js` (tractors, V12, turbo four, vintage car) render a few 
 
 `pops.js` gives every pack without its own exhaust pops a themed lift-off pop (lasers, bubbles, a DJ drop and so on), controlled by the Pops switch (off by default).
 
-`flutter.js` adds turbo flutter, the "stu-tu-tu" a turbo car makes when you lift off after building boost, to every pack when the **Flutter** switch is on (off by default). Its timing comes from measuring real recordings: about 7 to 12 chirps after a normal pull (up to 18 after a long one), a steady 10 to 12 a second, each chirp pitched and falling about 40% through the run, with the last few fading out.
+`flutter.js` adds turbo flutter, the "stu-tu-tu" a turbo car makes when you lift off after building boost, to every pack when the **Flutter** switch is on (off by default). Its timing comes from measuring real recordings: about 7 to 12 chirps after a normal pull (up to 18 after a long one), a steady 10 to 12 a second, each chirp pitched and falling about 40% through the run, with the last few fading out. The Kazoo racer gets its own by-mouth version: a breathy "pfff" and kazoo "tu-tu-tu"s that glide down from its voice pitch.
 
 The silly packs live in `silly.js`. `banger.js` is Bass drop, an EDM track you play by driving: it builds from 50 km/h and drops when you pass 80 km/h.
 

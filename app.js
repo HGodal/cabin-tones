@@ -219,6 +219,17 @@
     paintPops();
   };
 
+  // Flutter switch: turbo "stu-tu-tu" on lift-off for every pack (flutter.js). Off until turned on, remembered between visits.
+  const flutterBtn = $('flutterBtn');
+  const paintFlutter = () => flutterBtn.setAttribute('aria-checked', String(window.CabinTonesSettings.flutter));
+  window.CabinTonesSettings.flutter = localStorage.getItem('ct.flutter') === 'on';
+  paintFlutter();
+  flutterBtn.onclick = () => {
+    window.CabinTonesSettings.flutter = !window.CabinTonesSettings.flutter;
+    localStorage.setItem('ct.flutter', window.CabinTonesSettings.flutter ? 'on' : 'off');
+    paintFlutter();
+  };
+
   const vol = $('volume');
   const savedVol = parseFloat(localStorage.getItem('ct.volume'));
   if (!isNaN(savedVol)) vol.value = savedVol;

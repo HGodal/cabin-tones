@@ -97,3 +97,7 @@ html:not(.party) .party-back, html:not(.party) .party-front, html:not(.party) .p
   70% { opacity: 1; transform: scale(1) rotate(0); }
   100% { opacity: 0; transform: scale(0.6) translateY(-60px); }
 }
+
+/* Paused while driving: the show only runs while parked. */
+.party-btn.paused { opacity: 0.6; }
+.party-btn.paused span::after { content: " (paused)"; font-weight: 400; }

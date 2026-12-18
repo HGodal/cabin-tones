@@ -12,7 +12,9 @@
   // Each firing is a pressure pulse sent to one of two exhaust banks (left and
   // right channel). Small random changes in timing and strength, overrun pops
   // when you lift off at high revs, and a valvetrain tick make it sound alive.
-  const CORE = `
+  // Defined here as normal code; the worklet gets the same class as text through
+  // toString(), so the page needs no eval (and no 'unsafe-eval' in its CSP).
+
   class Combustion {
     constructor(sr, opts) {
       this.sr = sr;
@@ -60,7 +62,8 @@
         if (outR) { outL[i] = L + tick; outR[i] = R + tick; } else outL[i] = L + R + tick;
       }
     }
-  }`;
+  }
+  const CORE = Combustion.toString();
   const WORKLET = CORE + `
   registerProcessor('ct-combustion', class extends AudioWorkletProcessor {
     static get parameterDescriptors() {
@@ -77,7 +80,6 @@
       return this.alive;
     }
   });`;
-  const Combustion = new Function(CORE + '; return Combustion;')();
 
   window.CabinTonesInit = async function (ctx) {
     if (ctx.__ctReady !== undefined) return;
@@ -317,11 +319,12 @@
       const prop = osc(ctx, 'sawtooth', 60), propF = filter(ctx, 'bandpass', 120, 1.5), propG = gain(ctx, 0.12);
       chain(prop, propF, propG, room);
       const air = noise(ctx), airF = filter(ctx, 'bandpass', 800, 0.6), airG = gain(ctx, 0); chain(air, airF, airG, bus);
-      let rpm = 900, lastLoad = 0;
+      let rpm = 900, lastLoad = 0, last = null;
       return {
         update(s) {
+          const dt = last == null ? 0.016 : clamp(s.now - last, 0, 0.1); last = s.now;
           const target = s.speed < 2 ? 900 + s.load * 900 : 1500 + clamp(s.speed / 150, 0, 1) * 900 + s.load * 300;
-          rpm += (target - rpm) * 0.03; // heavy propeller: slow to change speed
+          rpm += (target - rpm) * (1 - Math.exp(-dt / 0.55)); // heavy propeller: slow to change speed (at any frame rate)
           set(eng.core.rate, rpm / 60 * 4.5, s.now, 0.05);     // 9 cylinders, 4-stroke
           set(eng.core.load, s.load, s.now);
           set(eng.core.overrun, popsOn() && s.load < 0.05 && rpm > 1700 ? 0.5 : 0, s.now);
@@ -356,13 +359,15 @@
         return { o, mul, drift: 0 };
       });
       const hiss = noise(ctx), hissF = filter(ctx, 'highpass', 6000), hissG = gain(ctx, 0.004); chain(hiss, hissF, hissG, bus);
-      let fd = 0, env = 0, lastLoad = 0;
+      let fd = 0, env = 0, lastLoad = 0, last = null;
       return {
         update(s) {
+          const dt = last == null ? 0.016 : clamp(s.now - last, 0, 0.1); last = s.now;
+          const f60 = dt * 60; // per-frame amounts below were tuned at 60 fps
           const base = 49 * Math.pow(2, clamp(s.speed, 0, 200) / 90);
           vo.forEach(v => { v.drift = drift(v.drift, 0.8, 0.02); set(v.o.frequency, base * v.mul, s.now, 0.35); set(v.o.detune, v.drift * 6, s.now, 0.2); });
           // Filter "envelope" that blooms when you press on, then settles.
-          if (s.load > lastLoad + 0.02) env = Math.min(1, env + 0.06); else env *= 0.985;
+          if (s.load > lastLoad + 0.02 * f60) env = Math.min(1, env + 0.06 * f60); else env *= Math.pow(0.985, f60);
           lastLoad = s.load;
           fd = drift(fd, 30, 0.02);
           set(f1.frequency, clamp(180 + s.speed * 9 + env * 2600 + fd, 80, 9000), s.now, 0.08);

@@ -44,6 +44,7 @@
   function noise(ctx, t, dur) {
     const s = ctx.createBufferSource();
     s.buffer = noiseBuf(ctx);
+    s.loop = true; // a long flutter can outlast the 3 s buffer from a random start point
     s.start(t, Math.random() * 1.5, dur + 0.1);
     return s;
   }
@@ -116,7 +117,7 @@
     const create = p.create;
     p.create = function (ctx, out) {
       const engine = create.call(this, ctx, out);
-      const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(out);
+      const bus = ctx.createGain(); bus.gain.value = 0.7; bus.connect(out); // under the engine, not over it
       let pullStart = null, prevLoad = 0, lastFire = -9;
       const update = engine.update;
       engine.update = function (s) {

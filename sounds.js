@@ -89,12 +89,13 @@
       const n = noise(ctx);
       const roarF = filter(ctx, 'lowpass', 300, 0.7); const roarG = gain(ctx, 0.2); chain(n, roarF, roarG, bus);
       const hissF = filter(ctx, 'highpass', 4000, 0.7); const hissG = gain(ctx, 0.02); chain(n, hissF, hissG, bus);
-      let spool = 0;
+      let spool = 0, last = null;
       return {
         update(s) {
-          // The turbine "spools" toward a target with lag, like a real engine.
+          // The turbine "spools" toward a target with lag, like a real engine (about 0.8 s, at any frame rate).
+          const dt = last == null ? 0.016 : clamp(s.now - last, 0, 0.1); last = s.now;
           const target = clamp(0.2 + s.speed / 160 + s.load * 0.5, 0, 1.2);
-          spool += (target - spool) * 0.02;
+          spool += (target - spool) * (1 - Math.exp(-dt / 0.8));
           set(whine.frequency, 700 + spool * 2600, s.now);
           set(whine2.frequency, (700 + spool * 2600) * 2.01, s.now);
           set(wG.gain, 0.03 + spool * 0.06, s.now);

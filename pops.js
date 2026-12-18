@@ -4,11 +4,11 @@
 // the accelerator. This file gives every other pack its own themed "pop" for
 // the same moment, so the Pops switch does something everywhere: lasers for
 // the starship, an 8-bit explosion for the retro pack, bubbles for the
-// rubber duck, an air horn for the bass drop, and so on.
+// rubber duck, a DJ drop for the bass drop, and so on.
 //
 // It wraps each pack's update(): after a pull of at least a quarter second,
 // letting go fires the theme (bigger after longer pulls). Nothing plays when
-// the Pops switch is off (window.CabinTonesSettings.pops === false).
+// the Pops switch is off (window.CabinTonesSettings.pops === false). The switch is off by default.
 
 (function () {
   const packs = window.CabinTonesPacks;
@@ -148,12 +148,13 @@
         tone(ctx, d, ti, { f0: f, f1: f * rnd(2.5, 4), sweep: 0.03, dur: 0.06, amp: 0.6 * a });
       });
     },
-    // DJ air horn: "BWAP BWAP BWAAAP".
+    // DJ drop: a sub boom under a falling noise sweep and two filtered zaps.
+    // (Not an air horn: anything horn-like in the cabin can be mistaken for another car.)
     bassdrop(ctx, d, t, a) {
-      [[0, 0.14], [0.2, 0.14], [0.4, 0.55]].forEach(([dt, len]) =>
-        [466, 470, 932, 1398].forEach((f, i) =>
-          tone(ctx, d, t + dt, { type: 'sawtooth', f0: f, dur: len, hold: len * 0.75, amp: (i < 2 ? 0.4 : 0.22) * a, att: 0.01,
-            filter: { type: 'bandpass', f0: 1400, q: 1.5 } })));
+      tone(ctx, d, t, { f0: 110, f1: 38, sweep: 0.35, dur: 0.7, amp: 0.7 * a });
+      hiss(ctx, d, t, { type: 'bandpass', f0: 6000, f1: 300, sweep: 0.6, dur: 0.7, amp: 0.35 * a, q: 0.8 });
+      [0.12, 0.3].forEach(dt => tone(ctx, d, t + dt, { type: 'sawtooth', f0: 1200, f1: 90, dur: 0.22, amp: 0.18 * a,
+        filter: { type: 'lowpass', f0: 3000, f1: 200, q: 8 } }));
     },
     // Orchestral: timpani "da-DUM" and a cymbal crash.
     crescendo(ctx, d, t, a) {
@@ -166,7 +167,7 @@
     // Electric arcs and zaps.
     lightcycle(ctx, d, t, a) {
       burst(t, count(a, 3, 7), [0.05, 0.12], ti => {
-        hiss(ctx, d, ti, { type: 'bandpass', f0: rnd(2500, 6000), q: 2, dur: 0.12, amp: 2.6 * a, rate: 0.3 });
+        hiss(ctx, d, ti, { type: 'bandpass', f0: rnd(2500, 6000), q: 2, dur: 0.12, amp: 1.1 * a, rate: 0.3 });
         tone(ctx, d, ti, { type: 'square', f0: rnd(2500, 3500), f1: 400, dur: 0.14, amp: 0.5 * a });
         tone(ctx, d, ti, { f0: 220, f1: 60, dur: 0.12, amp: 0.5 * a });
       });
@@ -190,7 +191,7 @@
     const create = p.create;
     p.create = function (ctx, out) {
       const engine = create.call(this, ctx, out);
-      const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(out);
+      const bus = ctx.createGain(); bus.gain.value = 0.6; bus.connect(out); // pops sit under the engine, not over it
       let pullStart = null, prevLoad = 0, lastPop = -9;
       const update = engine.update;
       engine.update = function (s) {

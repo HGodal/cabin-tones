@@ -14,7 +14,7 @@
     gpsFix: false,
   };
 
-  let ctx = null, master = null, analyser = null, engine = null, watchId = null, wakeLock = null, lastFrame = 0;
+  let ctx = null, master = null, lowCut = null, presence = null, drive = null, analyser = null, engine = null, watchId = null, wakeLock = null, lastFrame = 0;
   let lastPos = null;
   // GPS fixes become speed, acceleration and quick lift-off detection (gps.js).
   const tracker = window.CabinTonesSpeedTracker();
@@ -234,12 +234,15 @@
   };
 
   const vol = $('volume');
-  // The slider uses a squared taper, which tracks how loud it sounds better than a straight line,
-  // and its top end goes past unity gain for when the car's own volume isn't enough. The limiter
-  // and soft clipper on the master bus keep that boost from crackling.
+  // The slider uses a squared taper, which tracks how loud it sounds better than a straight line.
+  // The top part of the slider is a loudness boost for when the car's own volume isn't enough:
+  // past BOOST_FROM it drives the mix harder into the limiter, trims the deep bass that eats
+  // headroom without carrying in a moving car, and lifts the presence range the ear hears best.
   const MAX_GAIN = 2;
-  const DEFAULT_VOL = 0.75; // about 1.1x: roughly 5 dB louder than the old default
+  const BOOST_FROM = 0.7, BOOST_DRIVE_DB = 6, BOOST_PRESENCE_DB = 4, BOOST_HIGHPASS_HZ = 70;
+  const DEFAULT_VOL = 0.75;
   const volGain = () => +vol.value * +vol.value * MAX_GAIN;
+  const boost = () => Math.max(0, (+vol.value - BOOST_FROM) / (1 - BOOST_FROM));
   const savedVol = parseFloat(localStorage.getItem('ct.vol'));
   const oldVol = parseFloat(localStorage.getItem('ct.volume')); // old straight-line slider topping out at 0.85
   if (!isNaN(savedVol)) vol.value = savedVol;
@@ -247,13 +250,21 @@
   else vol.value = DEFAULT_VOL;
   const paintVol = () => {
     vol.style.setProperty('--fill', Math.round(vol.value * 100) + '%');
-    vol.setAttribute('aria-valuetext', Math.round(volGain() * 100) + '%');
+    vol.setAttribute('aria-valuetext', Math.round(vol.value * 100) + '%' + (boost() > 0 ? ', boosted' : ''));
   };
   paintVol();
+  function applyVol(now) {
+    if (!master) return;
+    const b = boost(), t = ctx.currentTime, set = (param, v) => now ? param.setValueAtTime(v, t) : param.setTargetAtTime(v, t, 0.05);
+    set(master.gain, volGain());
+    set(drive.gain, Math.pow(10, b * BOOST_DRIVE_DB / 20));
+    set(presence.gain, b * BOOST_PRESENCE_DB);
+    set(lowCut.frequency, 20 + b * (BOOST_HIGHPASS_HZ - 20));
+  }
   vol.oninput = () => {
     paintVol();
     localStorage.setItem('ct.vol', vol.value);
-    if (master) master.gain.setTargetAtTime(volGain(), ctx.currentTime, 0.05);
+    applyVol(false);
   };
 
   function holdButton(el, key) {
@@ -302,25 +313,32 @@
   }
 
   // ---------- audio ----------
+  const LIMIT_DB = -2, LIMIT_REL = 0.08, CLIP_KNEE = 0.85;
   function ensureAudio() {
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       const comp = ctx.createDynamicsCompressor();
       master = ctx.createGain();
-      master.gain.value = volGain();
+      // Volume boost stages (see applyVol): bass trim and presence lift before the bus
+      // compressor, extra drive after it.
+      lowCut = ctx.createBiquadFilter(); lowCut.type = 'highpass'; lowCut.Q.value = 0.6;
+      presence = ctx.createBiquadFilter(); presence.type = 'peaking'; presence.frequency.value = 2800; presence.Q.value = 0.8;
+      drive = ctx.createGain();
       // After the gentle bus compressor: a fast limiter, then a soft clipper that
       // rounds off anything the limiter is too slow to catch, so loud pops never
       // reach the speakers as crackle.
       const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -4; limiter.knee.value = 0; limiter.ratio.value = 20;
-      limiter.attack.value = 0.001; limiter.release.value = 0.12;
+      limiter.threshold.value = LIMIT_DB; limiter.knee.value = 0; limiter.ratio.value = 20;
+      limiter.attack.value = 0.001; limiter.release.value = LIMIT_REL;
       const clip = ctx.createWaveShaper(), curve = new Float32Array(4096);
       for (let i = 0; i < curve.length; i++) {
         const x = (i / (curve.length - 1)) * 2 - 1, a = Math.abs(x);
-        curve[i] = Math.sign(x) * (a < 0.8 ? a : 0.8 + 0.18 * Math.tanh((a - 0.8) / 0.18)); // never above 0.98
+        curve[i] = Math.sign(x) * (a < CLIP_KNEE ? a : CLIP_KNEE + (0.95 - CLIP_KNEE) * Math.tanh((a - CLIP_KNEE) / (0.95 - CLIP_KNEE))); // never above 0.95
       }
       clip.curve = curve; clip.oversample = '4x';
-      master.connect(comp); comp.connect(limiter); limiter.connect(clip); clip.connect(ctx.destination);
+      master.connect(lowCut); lowCut.connect(presence); presence.connect(comp); comp.connect(limiter);
+      limiter.connect(drive); drive.connect(clip); clip.connect(ctx.destination);
+      applyVol(true);
       // A side tap on the final mix, so Party mode can dance to the sound.
       analyser = ctx.createAnalyser();
       analyser.fftSize = 256;

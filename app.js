@@ -16,18 +16,8 @@
 
   let ctx = null, master = null, analyser = null, engine = null, watchId = null, wakeLock = null, lastFrame = 0;
   let lastPos = null;
-  // GPS fixes (about one a second) from the last few seconds: { t: seconds, v: km/h }.
-  const fixes = [], FIX_WINDOW = 2.1; // about three fixes: steady enough for GPS noise, quick enough for lift-offs
-  // Least-squares slope of speed over time, in km/h per second.
-  function fixSlope() {
-    const n = fixes.length;
-    if (n < 2) return 0;
-    let mt = 0, mv = 0;
-    fixes.forEach(f => { mt += f.t / n; mv += f.v / n; });
-    let num = 0, den = 0;
-    fixes.forEach(f => { num += (f.t - mt) * (f.v - mv); den += (f.t - mt) ** 2; });
-    return den > 1e-6 ? num / den : 0;
-  }
+  // GPS fixes become speed, acceleration and quick lift-off detection (gps.js).
+  const tracker = window.CabinTonesSpeedTracker();
 
   // ---------- speedometer ----------
   const SVG = 'http://www.w3.org/2000/svg';
@@ -444,6 +434,7 @@
     if (watchId !== null) return;
     if (!navigator.geolocation) { alertStatus('This browser has no location access. Try Test mode.'); return; }
     watchId = navigator.geolocation.watchPosition(pos => {
+      if (lastPos && pos.timestamp === lastPos.timestamp) return; // the same fix delivered twice
       let mps = pos.coords.speed;
       if (mps == null || isNaN(mps)) {
         mps = lastPos ? haversine(lastPos.coords, pos.coords) / Math.max(0.2, (pos.timestamp - lastPos.timestamp) / 1000) : 0;
@@ -452,10 +443,9 @@
       let kmh = Math.max(0, mps * 3.6);
       if (kmh < 2) kmh = 0; // ignore GPS jitter when parked
       state.target = kmh;
-      // Keep the last few seconds of fixes: acceleration comes from their trend.
-      const now = performance.now() / 1000;
-      fixes.push({ t: now, v: kmh });
-      while (fixes.length > 2 && now - fixes[0].t > FIX_WINDOW) fixes.shift();
+      // A lift-off drops the throttle at once, so pops and flutter fire on this fix
+      // instead of after the smoothing has caught up.
+      if (tracker.addFix(performance.now() / 1000, kmh)) state.load = Math.min(state.load, 0.1);
       state.gpsFix = true;
       updateStatus();
     }, err => {
@@ -466,7 +456,7 @@
   }
   function stopGps() {
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-    watchId = null; state.gpsFix = false; lastPos = null; fixes.length = 0;
+    watchId = null; state.gpsFix = false; lastPos = null; tracker.reset();
   }
 
   // ---------- main loop ----------
@@ -484,16 +474,12 @@
       state.load = state.throttle ? 1 : 0;
       state.brake = state.braking ? 1 : 0;
     } else {
-      // GPS updates about once a second. Acceleration is the trend of the last
-      // few fixes, so it stays steady between fixes instead of jumping at each
-      // one (which used to read as a lift-off every second). Between fixes the
-      // speed carries on along that trend, for at most 1.2 s if fixes stop.
-      const last = fixes[fixes.length - 1];
-      // No fresh fix for 3 s (a tunnel, say): hold the speed and stop "accelerating".
-      const accel = last && t / 1000 - last.t < 3 ? fixSlope() : 0; // km/h per second
-      const ahead = last ? clamp(t / 1000 - last.t, 0, 1.2) : 0;
-      const predicted = last ? Math.max(0, last.v + accel * ahead) : state.target;
-      state.speed += (predicted - state.speed) * (1 - Math.exp(-dt / 0.3));
+      // GPS updates about once a second. gps.js carries the speed along the
+      // acceleration between fixes and spots lift-offs on the first fix after them.
+      const now = t / 1000;
+      const accel = tracker.accel(now); // km/h per second
+      const predicted = tracker.hasFix() ? tracker.predict(now) : state.target;
+      state.speed += (predicted - state.speed) * (1 - Math.exp(-dt / (tracker.lifting ? 0.15 : 0.3)));
       const k = 1 - Math.exp(-dt / 0.25);
       const load = clamp(accel / 8, 0, 1);
       state.load += (Math.max(load, state.speed > 5 ? 0.15 : 0) - state.load) * k;

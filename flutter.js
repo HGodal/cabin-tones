@@ -63,8 +63,39 @@
     return c;
   }
 
+  // Kazoo racer's version: the same "pssh, tu-tu-tu" timing, but done by mouth.
+  // A buzzing kazoo voice through "oo" formants, gliding down like the turbo's
+  // pitch does, with a breathy "pfff" instead of the air release.
+  const kazooCurve = (() => {
+    const c = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; c[i] = Math.sign(x) * Math.pow(Math.abs(x), 0.6); }
+    return c;
+  })();
+  function kazooVoice(ctx, gate, t, end, times, amp, keep) {
+    const first = times[0], last = times[times.length - 1];
+    const f0 = rnd(300, 350), f1 = f0 * rnd(0.58, 0.66);
+    const voice = keep(ctx.createOscillator()); voice.type = 'sawtooth';
+    voice.frequency.setValueAtTime(f0, t);
+    voice.frequency.setValueAtTime(f0, first);
+    voice.frequency.exponentialRampToValueAtTime(f1, last);
+    const vib = keep(ctx.createOscillator()), vibAmt = keep(ctx.createGain());
+    vib.frequency.value = rnd(5, 6.5); vibAmt.gain.value = f0 * 0.012; vib.connect(vibAmt); vibAmt.connect(voice.frequency);
+    const buzz = keep(ctx.createWaveShaper()); buzz.curve = kazooCurve;
+    const pre = keep(ctx.createGain()); pre.gain.value = 0.6;
+    voice.connect(pre); pre.connect(buzz);
+    [[350, 6, 1], [850, 8, 0.6], [2500, 10, 0.25]].forEach(([fr, q, gv]) => {
+      const bp = keep(filter(ctx, 'bandpass', fr, q)), gn = keep(ctx.createGain());
+      gn.gain.value = gv * 1.7 * amp; buzz.connect(bp); bp.connect(gn); gn.connect(gate);
+    });
+    // a little lip "t" on every chirp
+    const tick = keep(noise(ctx, t, end - t)), tHp = keep(filter(ctx, 'highpass', 2500, 0.7)), tG = keep(ctx.createGain());
+    tG.gain.value = 0.2 * amp; tick.connect(tHp); tHp.connect(tG); tG.connect(gate);
+    [voice, vib].forEach(o => { o.start(t); o.stop(end + 0.05); });
+  }
+
   // Plays one flutter at time t into dest. `chirps` is how many chirps; `amp` the overall level.
-  function flutter(ctx, dest, t, chirps, amp) {
+  // `style` is 'kazoo' for the Kazoo racer's by-mouth version, otherwise the turbo.
+  function flutter(ctx, dest, t, chirps, amp, style) {
     const whoosh = rnd(0.22, 0.32), rate = rnd(10.5, 12);
     const times = [t + whoosh];
     for (let i = 1; i < chirps; i++) times.push(times[i - 1] + rnd(0.88, 1.12) / rate);
@@ -85,8 +116,21 @@
       gate.gain.setValueCurveAtTime(c, ct, len);
     });
 
+    const last = times[times.length - 1];
+    if (style === 'kazoo') {
+      kazooVoice(ctx, gate, t, end, times, amp, keep);
+      // breathy "pfff" instead of the air release
+      const pf = keep(noise(ctx, t, dur)), pfF = keep(filter(ctx, 'bandpass', 1600, 1.2)), pfG = keep(ctx.createGain());
+      pfG.gain.setValueAtTime(0, t);
+      pfG.gain.linearRampToValueAtTime(0.35 * amp, t + 0.03);
+      pfG.gain.setTargetAtTime(0, t + 0.08, 0.07);
+      pf.connect(pfF); pfF.connect(pfG); pfG.connect(dest);
+      setTimeout(() => nodes.forEach(n => { try { n.disconnect(); } catch (e) {} }), (end - ctx.currentTime + 0.5) * 1000);
+      return { times, end };
+    }
+
     // Pitched air: three narrow resonances that glide down together.
-    const f0 = rnd(580, 660), f1 = f0 * rnd(0.55, 0.65), last = times[times.length - 1];
+    const f0 = rnd(580, 660), f1 = f0 * rnd(0.55, 0.65);
     const src = keep(noise(ctx, t, dur));
     [[1, 40, 1], [2.01, 30, 0.5], [3.02, 25, 0.25]].forEach(([mult, q, g]) => {
       const bp = keep(filter(ctx, 'bandpass', f0 * mult, q));
@@ -129,7 +173,7 @@
           if (pull > 0.35 && flutterOn() && s.now - lastFire > 0.8) {
             lastFire = s.now;
             const chirps = Math.round(clamp(6 + pull * 2.5 + rnd(0, 2), 7, 18));
-            flutter(ctx, bus, s.now + 0.02, chirps, clamp(0.6 + pull / 4, 0.6, 1.1));
+            flutter(ctx, bus, s.now + 0.02, chirps, clamp(0.6 + pull / 4, 0.6, 1.1), p.id === 'kazoo' ? 'kazoo' : 'turbo');
           }
         }
         if (s.load < 0.2 && prevLoad < 0.2) pullStart = null;

@@ -234,16 +234,25 @@
   };
 
   const vol = $('volume');
-  // The slider's top end is a little below full scale, so the sound never drowns out the road (or a siren).
-  const MAX_GAIN = 0.85;
-  const volGain = () => +vol.value * MAX_GAIN;
-  const savedVol = parseFloat(localStorage.getItem('ct.volume'));
+  // The slider uses a squared taper, which tracks how loud it sounds better than a straight line,
+  // and its top end goes past unity gain for when the car's own volume isn't enough. The limiter
+  // and soft clipper on the master bus keep that boost from crackling.
+  const MAX_GAIN = 2;
+  const DEFAULT_VOL = 0.75; // about 1.1x: roughly 5 dB louder than the old default
+  const volGain = () => +vol.value * +vol.value * MAX_GAIN;
+  const savedVol = parseFloat(localStorage.getItem('ct.vol'));
+  const oldVol = parseFloat(localStorage.getItem('ct.volume')); // old straight-line slider topping out at 0.85
   if (!isNaN(savedVol)) vol.value = savedVol;
-  const paintVol = () => vol.style.setProperty('--fill', Math.round(vol.value * 100) + '%');
+  else if (!isNaN(oldVol)) vol.value = Math.max(DEFAULT_VOL, Math.sqrt(oldVol * 0.85 / MAX_GAIN));
+  else vol.value = DEFAULT_VOL;
+  const paintVol = () => {
+    vol.style.setProperty('--fill', Math.round(vol.value * 100) + '%');
+    vol.setAttribute('aria-valuetext', Math.round(volGain() * 100) + '%');
+  };
   paintVol();
   vol.oninput = () => {
     paintVol();
-    localStorage.setItem('ct.volume', vol.value);
+    localStorage.setItem('ct.vol', vol.value);
     if (master) master.gain.setTargetAtTime(volGain(), ctx.currentTime, 0.05);
   };
 

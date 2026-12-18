@@ -5,7 +5,10 @@ Most sounds are generated live with the Web Audio API. The **Real recordings** s
 
 ## How it works
 - **Speed:** the browser's location (GPS) API. Location never leaves the browser.
-- **Acceleration and braking:** worked out from how fast the speed changes.
+- **Acceleration and braking:** worked out from how fast the speed changes (`gps.js`). GPS gives about one fix a second,
+  so acceleration is the trend of the last few fixes, and the speed is carried along it between fixes. A lift-off after a pull
+  is caught on the first fix that shows it, not after the trend catches up, so pops and flutter come about a second sooner.
+  `node test/gps-sim.js` replays simulated drives and checks how quickly lift-offs fire and that noisy GPS doesn't fake them.
 - **Sound:** each pack in `sounds.js` turns speed and acceleration into synthesizer settings.
 
 ## Real recordings

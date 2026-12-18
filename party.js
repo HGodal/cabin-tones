@@ -33,7 +33,8 @@
 
   let on = false, raf = 0, last = 0, T = 0;
   // The show only runs while parked: in Test mode, or below 5 km/h in a real drive.
-  // While moving it pauses itself so the driver's screen stays calm.
+  // While moving it pauses itself so the driver's screen stays calm; the party
+  // sounds in partysounds.js keep playing (sound only, nothing on screen).
   let paused = false;
   const PARK_KMH = 5;
   const calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -140,13 +141,13 @@
     html.classList.remove('party');
     calmPage();
     btn.classList.add('paused');
-    btn.title = 'Party mode pauses while you drive and comes back when you stop';
+    btn.title = 'While you drive, Party mode is sound only. The light show comes back when you stop';
   }
   function resumeShow() {
     paused = false;
     html.classList.add('party');
     btn.classList.remove('paused');
-    btn.title = 'Party mode: the whole dashboard dances to your speed and sound (only while parked)';
+    btn.title = 'Party mode: the whole dashboard dances to your speed and sound while parked, and party sounds keep going while you drive';
     prevSpeed = speedNow();
   }
   btn.onclick = () => setParty(!on);

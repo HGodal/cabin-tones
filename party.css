@@ -98,6 +98,6 @@ html:not(.party) .party-back, html:not(.party) .party-front, html:not(.party) .p
   100% { opacity: 0; transform: scale(0.6) translateY(-60px); }
 }
 
-/* Paused while driving: the show only runs while parked. */
-.party-btn.paused { opacity: 0.6; }
-.party-btn.paused span::after { content: " (paused)"; font-weight: 400; }
+/* While driving the light show pauses and Party is sound only. */
+.party-btn.paused { opacity: 0.75; }
+.party-btn.paused span::after { content: " (sound only)"; font-weight: 400; }

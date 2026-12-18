@@ -523,5 +523,5 @@
   updateStatus();
 
   // Expose for automated tests.
-  window.CabinTones = { state, start, stop, selectPack, get analyser() { return analyser; } };
+  window.CabinTones = { state, start, stop, selectPack, get analyser() { return analyser; }, get ctx() { return ctx; }, get master() { return master; } };
 })();

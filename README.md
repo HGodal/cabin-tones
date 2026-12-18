@@ -13,7 +13,9 @@ Flat-plane V8, V10 supercar, Muscle V8, Dyno 16-valve four, Boxer four, Turbo-di
 
 `real.js` plays short seamless loops of real engines, each held at one known RPM. A gearbox modelled on each car (real gear
 ratios, shift points, and shift speed: snappy dual-clutch, manual with a clutch gap, or a slow automatic) turns speed into RPM,
-every loop is pitch-shifted to follow it, and the two loops nearest the current RPM are crossfaded. Revs stay within about
+every loop is pitch-shifted to follow it, and the two loops nearest the current RPM are crossfaded. Each loop's end is
+blended into its start when it loads, so it never clicks as it wraps, and each loop is played by two voices that keep
+jumping to random points in the recording with short crossfades, so it never repeats at a rhythm you can hear. Revs stay within about
 1.45 times the highest recorded loop, so nothing sounds sped-up (the F1 V8 therefore tops out near 11,700 rpm). The dyno pack also
 crossfades between full-load and zero-load recordings with the throttle. With Pops on, lifting off after a pull plays real
 recorded backfires. The files (about 0.7 MB in total, mono MP3) live in `recordings/` and load only when you pick a pack.

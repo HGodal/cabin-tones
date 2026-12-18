@@ -40,7 +40,68 @@
     return cache[file];
   }
 
+  // Several source loops jump at their seam (the last sample does not lead into
+  // the first), which clicks every time the loop wraps. This rebuilds each loop
+  // so its end crossfades into its own beginning: the tail of the recording is
+  // blended over the samples that came just before the loop's new start point.
+  function seamless(ctx, buf) {
+    const n = buf.length, x = Math.min(Math.round(buf.sampleRate * 0.08), Math.floor(n / 4));
+    const L = n - x, out = ctx.createBuffer(1, L, buf.sampleRate);
+    const d = buf.getChannelData(0), o = out.getChannelData(0);
+    for (let j = 0; j < L - x; j++) o[j] = d[x + j];
+    for (let k = 0; k < x; k++) {
+      const t = (k + 0.5) / x, fadeIn = Math.sin(t * Math.PI / 2), fadeOut = Math.cos(t * Math.PI / 2);
+      o[L - x + k] = d[n - x + k] * fadeOut + d[k] * fadeIn;
+    }
+    return out;
+  }
+  function loadLoop(ctx, file) {
+    const cache = ctx.__ctRecLoop || (ctx.__ctRecLoop = {});
+    if (!cache[file]) {
+      cache[file] = load(ctx, file).then(b => seamless(ctx, b));
+      cache[file].catch(() => { delete cache[file]; });
+    }
+    return cache[file];
+  }
+
   const BANGS = ['bf1.mp3', 'bf2.mp3', 'bf3.mp3', 'bf4.mp3'];
+
+  // Each loop is played by two voices. Every second or so the idle voice starts
+  // at a random point in the recording and takes over with a short crossfade,
+  // so the same stretch never comes round at a fixed rhythm and the ear cannot
+  // lock on to the loop.
+  function voices(ctx, buf, dest, rate, nodes) {
+    const v = [0, 1].map(() => { const g = ctx.createGain(); g.gain.value = 0; g.connect(dest); nodes.push(g); return { g, src: null }; });
+    let cur = 0, next = 0, r = rate;
+    const XF = Math.min(0.12, buf.duration / 5);
+    // Equal-power curves: the two voices are unrelated, so this keeps the level steady.
+    const UP = new Float32Array(32).map((_, i) => Math.sin(i / 31 * Math.PI / 2));
+    const DOWN = UP.slice().reverse();
+    function swap(t) {
+      const a = v[cur], b = v[1 - cur];
+      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+      s.playbackRate.value = r; s.connect(b.g);
+      s.start(t, Math.random() * buf.duration);
+      b.g.gain.cancelScheduledValues(t); b.g.gain.setValueCurveAtTime(UP, t, XF);
+      if (a.src) {
+        a.g.gain.cancelScheduledValues(t); a.g.gain.setValueCurveAtTime(DOWN, t, XF);
+        const old = a.src; old.stop(t + XF + 0.02);
+        old.onended = () => { try { old.disconnect(); } catch (e) {} };
+      }
+      b.src = s; cur = 1 - cur;
+      // Longer recordings can run longer before the next jump.
+      next = t + Math.max(XF * 4, Math.min(2.5, buf.duration * (0.6 + Math.random() * 0.8)));
+    }
+    swap(ctx.currentTime + 0.03);
+    return {
+      update(now, rate) {
+        r = rate;
+        v.forEach(x => { if (x.src) x.src.playbackRate.setTargetAtTime(rate, now, 0.03); });
+        if (now >= next) swap(now + 0.01);
+      },
+      stop() { v.forEach(x => { if (x.src) { try { x.src.stop(); } catch (e) {} try { x.src.disconnect(); } catch (e) {} } }); }
+    };
+  }
 
   // ---------- the engine ----------
 
@@ -80,20 +141,19 @@
     const st = { rpm: spec.idle, gear: 0, lastShift: -9, cutUntil: 0, lastNow: null, thr: 0, wander: 0, wTarget: 0 };
     let pullStart = null, prevLoad = 0, lastPop = -9;
 
-    Promise.all(spec.loops.map(l => load(ctx, l.file))).then(() => {
+    const players = [];
+    Promise.all(spec.loops.map(l => loadLoop(ctx, l.file))).then(() => {
+      if (stopped) return;
+      const tasks = [];
+      for (const k in groups) groups[k].list.forEach(l => tasks.push(loadLoop(ctx, l.file).then(buf => {
+        if (stopped) return;
+        l.player = voices(ctx, buf, l.mix, clamp(st.rpm / l.rpm, 0.25, 4), nodes);
+        players.push(l.player);
+      })));
+      return Promise.all(tasks).then(() => { ready = !stopped; });
+    }).then(() => {
       if (stopped) return;
       const t0 = ctx.currentTime + 0.03;
-      for (const k in groups) groups[k].list.forEach(l => {
-        load(ctx, l.file).then(buf => {
-          if (stopped) return;
-          const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
-          s.playbackRate.value = clamp(st.rpm / l.rpm, 0.25, 4);
-          s.connect(l.mix);
-          s.start(t0, Math.random() * buf.duration);
-          l.src = s; nodes.push(s);
-        });
-      });
-      ready = true;
       bus.gain.setTargetAtTime(spec.level || 0.8, t0, 0.25); // like turning the key
     }).catch(() => { /* offline or missing file: stay silent */ });
     Promise.all(BANGS.map(f => load(ctx, f))).then(b => { bangs = b; }).catch(() => {});
@@ -173,7 +233,7 @@
           for (const k in groups) {
             const grp = groups[k], w = weights(grp.list, rpm);
             grp.list.forEach((l, i) => {
-              if (l.src) set(l.src.playbackRate, clamp(rpm / l.rpm, 0.25, 4), now, 0.03);
+              if (l.player) l.player.update(now, clamp(rpm / l.rpm, 0.25, 4));
               set(l.mix.gain, w[i] * (l.gain || 1), now, 0.04);
             });
           }
@@ -205,6 +265,7 @@
       },
       stop() {
         stopped = true;
+        players.forEach(p => p.stop());
         nodes.forEach(n => { try { n.stop && n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} });
       }
     };
@@ -295,5 +356,5 @@
   }));
   packs.unshift(...items);
 
-  window.CabinTonesReal = { build, load, packs: real };
+  window.CabinTonesReal = { build, load, loadLoop, packs: real };
 })();
